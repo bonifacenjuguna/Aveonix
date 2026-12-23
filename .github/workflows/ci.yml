@@ -25,7 +25,7 @@ jobs:
           distribution: temurin
           java-version: 17
       # Also verifies that the Gradle wrapper jar is a genuine one.
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@v6
       - run: chmod +x gradlew
       - name: Project rules
         run: ./gradlew projectChecks
