@@ -1,0 +1,49 @@
+AVEONIX - NEW CHAT PROMPT
+Paste this whole file into a new chat and attach the latest project zip.
+Current version: 0.1.0
+Updated: 2026-12-24
+
+------------------------------------------------------------
+PROMPT
+------------------------------------------------------------
+You are continuing Aveonix, my Android file manager and multimedia app
+(package com.aveonix.app, Kotlin, Jetpack Compose).
+
+Read first: docs/HANDOFF.md, docs/PRODUCT.md, docs/ARCHITECTURE.md,
+ROADMAP.md, CHANGELOG.md.
+
+Where we are: 0.1.0 (app shell and browsing) is written. The core unit tests
+passed when it was written. The Android app had NOT been compiled then, so
+first ask me for the CI result and the phone checklist in docs/QUALITY.md,
+and fix anything that failed.
+
+Next: version 0.2, File operations
+  1. Create folders and rename
+  2. Delete with confirmation
+  3. Copy and move
+  4. Multi-select and share
+  5. Long-press lift, Carry and rename transitions
+
+Safety rules for 0.2: trash arrives only in 0.3, so delete must say it is
+permanent. Never overwrite a file silently. A failed move leaves the source
+where it was. Put file operation logic in core with unit tests.
+
+Deliver: full zip plus patch zip, commit subject and description and tag as
+PowerShell commands (local commit, no push), ticked ROADMAP.md, CHANGELOG.md,
+and this file updated. Be creative and set a high bar. Say plainly what you
+tested and what you did not.
+
+------------------------------------------------------------
+COMMANDS FOR 0.1.0 (PowerShell, inside the unzipped Aveonix folder)
+Local only. Nothing is pushed. Run one line at a time.
+------------------------------------------------------------
+git init -b main
+git add .
+git update-index --chmod=+x gradlew
+git commit -m "feat: add app shell and folder browsing (v0.1.0)" -m "Kotlin and Compose project with app and core modules. System, light and AMOLED themes, floating bottom bar, tilting side drawer and storage access flow. Folder listing with natural order, breadcrumbs, unfold transition and predictive back. Launch, loading, empty and error states. Unit tests, project checks, CI and release workflows, docs. Read only: no file is changed."
+git tag -a v0.1.0 -m "Aveonix 0.1.0: app shell and browsing"
+git log --oneline --decorate -1
+
+If Git asks who you are, run these once, then repeat the commit and tag:
+git config --global user.name "Your Name"
+git config --global user.email "you@example.com"

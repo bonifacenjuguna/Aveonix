@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <external-path name="internal" path="." />
+    <!-- SD cards are mounted under /storage. Access is granted one file at a time. -->
+    <root-path name="removable" path="storage/" />
+</paths>

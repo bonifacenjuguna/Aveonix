@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Aveonix</string>
+
+    <string name="tab_home">Home</string>
+    <string name="tab_browse">Browse</string>
+    <string name="tab_tools">Tools</string>
+    <string name="open_menu">Open menu</string>
+    <string name="close_menu">Close menu</string>
+    <string name="up">Up one folder</string>
+
+    <string name="access_title">Aveonix needs access to your files</string>
+    <string name="access_body">A file manager can only show what Android lets it see. Your files stay on this phone.</string>
+    <string name="access_grant">Allow file access</string>
+    <string name="access_denied_title">File access is still off</string>
+    <string name="access_denied_body">Without it your folders, photos and documents cannot be listed. You can turn it on and come back.</string>
+    <string name="access_retry">Try again</string>
+
+    <string name="home_title">Your space</string>
+    <string name="home_places">Jump to</string>
+    <string name="storage_internal">Internal storage</string>
+    <string name="storage_removable">Memory card</string>
+    <string name="storage_free">%1$s free of %2$s</string>
+    <string name="place_downloads">Downloads</string>
+    <string name="place_camera">Camera</string>
+    <string name="place_pictures">Pictures</string>
+    <string name="place_documents">Documents</string>
+    <string name="place_music">Music</string>
+    <string name="place_movies">Movies</string>
+
+    <string name="folder_empty_title">Nothing here yet</string>
+    <string name="folder_empty_body">This folder is empty.</string>
+    <string name="error_missing">This folder is no longer there. It may have been moved or removed.</string>
+    <string name="error_not_folder">This is not a folder.</string>
+    <string name="error_no_access">Android does not allow apps to open this folder.</string>
+    <string name="error_retry">Reload</string>
+    <string name="error_go_up">Go back</string>
+    <string name="restricted">Restricted</string>
+    <plurals name="item_count">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+    <string name="item_count_zero">Empty</string>
+    <string name="no_app_for_file">No app on this phone can open this file.</string>
+    <string name="apk_later">Installing apps arrives with the app manager in 2.2.</string>
+
+    <string name="tools_title">The Deck ahead</string>
+    <string name="tools_body">Tools appear here as each version lands. Nothing below works yet.</string>
+    <string name="tool_ops">Copy, move, rename and delete</string>
+    <string name="tool_trash">Trash, undo and safe transfers</string>
+    <string name="tool_search">Search, sort and thumbnails</string>
+    <string name="tool_media">Audio and video players</string>
+    <string name="tool_care">Storage care and duplicates</string>
+
+    <string name="drawer_storage">Storage</string>
+    <string name="drawer_favorites">Favorites</string>
+    <string name="drawer_trash">Trash</string>
+    <string name="drawer_theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_black">Black</string>
+    <string name="drawer_reduce_motion">Reduce motion</string>
+    <string name="soon_in">Coming in %1$s</string>
+    <string name="version_label">Version %1$s</string>
+</resources>
