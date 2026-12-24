@@ -76,7 +76,7 @@ fun DrawerContent(
         DrawerRow(Glyphs.Trash, stringResource(R.string.drawer_trash), follow(), onClick = { model.openTrash() })
 
         SectionLabel(R.string.drawer_theme, follow())
-        Row(follow().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(follow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ThemeMode.entries.forEach { mode ->
                 val label = when (mode) {
                     ThemeMode.SYSTEM -> R.string.theme_system

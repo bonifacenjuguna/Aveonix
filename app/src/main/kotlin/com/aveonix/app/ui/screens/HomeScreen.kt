@@ -1,5 +1,15 @@
 package com.aveonix.app.ui.screens
 
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import com.aveonix.app.ui.theme.LocalReducedMotion
+import kotlinx.coroutines.delay
+import kotlin.math.cos
+import kotlin.math.sin
 import android.os.Environment
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
@@ -90,14 +100,9 @@ fun HomeScreen(model: AveonixViewModel, onMenu: () -> Unit) {
                     )
                 }
             }
-            items(available.chunked(2), key = { it.first().directory }) { pair ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    pair.forEach { place ->
-                        PlaceTile(place, counts.getValue(place.directory), Modifier.weight(1f)) {
-                            internal?.let { model.browse(it.path, File(it.path, place.directory).absolutePath) }
-                        }
-                    }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+            items(available, key = { it.directory }) { place ->
+                PlaceRow(place, counts.getValue(place.directory), available.indexOf(place)) {
+                    internal?.let { model.browse(it.path, File(it.path, place.directory).absolutePath) }
                 }
             }
         }
@@ -105,66 +110,66 @@ fun HomeScreen(model: AveonixViewModel, onMenu: () -> Unit) {
 }
 
 @Composable
-private fun PlaceTile(place: Place, count: Int, modifier: Modifier, onClick: () -> Unit) {
-    val tint = kindTint(place.kind)
-    Column(
-        modifier
-            .heightIn(min = 136.dp)
-            .clip(RoundedCornerShape(28.dp))
-            .background(tint.copy(alpha = 0.16f))
+private fun PlaceRow(place: Place, count: Int, index: Int, onClick: () -> Unit) {
+    val reduced = LocalReducedMotion.current
+    val enter = remember { Animatable(if (reduced) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        delay(index * 60L)
+        enter.animateTo(1f, Motion.playful())
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                translationX = (1f - enter.value) * size.width * 0.4f
+                alpha = enter.value.coerceIn(0f, 1f)
+            }
+            .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
-            .padding(20.dp),
+            .padding(horizontal = 8.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Glyphs.of(place.kind), contentDescription = null, tint = tint, modifier = Modifier.size(36.dp))
-        Spacer(Modifier.height(20.dp))
-        Text(stringResource(place.title), style = MaterialTheme.typography.titleMedium)
-        Text(
-            if (count == 0) {
-                stringResource(R.string.item_count_zero)
-            } else {
-                pluralStringResource(R.plurals.item_count, count, count)
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Icon(Glyphs.of(place.kind), null, tint = kindTint(place.kind), modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(16.dp))
+        Text(stringResource(place.title), Modifier.weight(1f))
+        Text("$count", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
 private fun VolumeSheet(volume: Volume, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val reduced = LocalReducedMotion.current
     val fill = remember(volume.path) { Animatable(0f) }
     LaunchedEffect(volume.usedFraction) { fill.animateTo(volume.usedFraction, Motion.smooth()) }
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(32.dp))
-            .background(colors.secondaryContainer)
-            .clickable(onClick = onClick)
-            .padding(24.dp),
-    ) {
-        Text(
-            stringResource(if (volume.removable) R.string.storage_removable else R.string.storage_internal),
-            style = MaterialTheme.typography.titleMedium,
-            color = colors.onSecondaryContainer,
-        )
-        Text(
-            stringResource(R.string.storage_used, (volume.usedFraction * 100).roundToInt()),
-            style = MaterialTheme.typography.displaySmall,
-            color = colors.onSecondaryContainer,
-        )
-        Text(
-            stringResource(R.string.storage_free, Format.size(volume.free), Format.size(volume.total)),
-            color = colors.onSecondaryContainer,
-        )
-        Spacer(Modifier.height(20.dp))
-        Box(Modifier.fillMaxWidth().height(12.dp).clip(CircleShape).background(colors.surfaceContainer)) {
-            Box(
-                Modifier
-                    .fillMaxWidth(fill.value.coerceIn(0f, 1f))
-                    .height(12.dp)
-                    .clip(CircleShape)
-                    .background(colors.primary),
+    val spin = if (reduced) 0f else rememberInfiniteTransition(label = "orbit").animateFloat(
+        0f, 360f, infiniteRepeatable(tween(6000, easing = LinearEasing)), label = "spin",
+    ).value
+    Box(Modifier.fillMaxWidth().height(264.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(240.dp)) {
+            val line = 14.dp.toPx()
+            drawCircle(colors.surfaceContainerHigh, style = Stroke(line))
+            val sweep = 360f * fill.value
+            drawArc(colors.primary.copy(alpha = 0.18f), -90f, sweep, false, style = Stroke(line * 2.4f, cap = StrokeCap.Round))
+            drawArc(colors.primary, -90f, sweep, false, style = Stroke(line, cap = StrokeCap.Round))
+            // Three comets circling outside the gauge.
+            listOf(colors.primary, colors.tertiary, colors.onSurface).forEachIndexed { i, color ->
+                for (t in 0..10) {
+                    val angle = Math.toRadians((spin * (i + 1) + i * 120 - t * 4).toDouble())
+                    val r = size.width / 2 + (10 + i * 5).dp.toPx()
+                    drawCircle(
+                        color, (3.5f - t * 0.3f).dp.toPx(),
+                        center + Offset(cos(angle).toFloat() * r, sin(angle).toFloat() * r), 1f - t / 11f,
+                    )
+                }
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(stringResource(R.string.storage_used, (fill.value * 100).roundToInt()), style = MaterialTheme.typography.headlineLarge)
+            Text(stringResource(R.string.storage_free, Format.size(volume.free), Format.size(volume.total)), style = MaterialTheme.typography.bodySmall)
+            Text(
+                stringResource(if (volume.removable) R.string.storage_removable else R.string.storage_internal),
+                color = colors.primary,
             )
         }
     }

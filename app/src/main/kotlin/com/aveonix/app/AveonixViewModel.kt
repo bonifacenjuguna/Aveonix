@@ -2,7 +2,7 @@ package com.aveonix.app
 
 import android.app.Application
 import android.media.MediaScannerConnection
-import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +27,12 @@ import com.aveonix.core.Trash
 import com.aveonix.core.Trashed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import com.aveonix.core.Arrange
+import com.aveonix.core.SortBy
+import com.aveonix.core.FileEntry
+import com.aveonix.core.FileKind
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -81,10 +87,10 @@ class AveonixViewModel(
 
     /** A missing key means the folder is still loading. */
     val listings = mutableStateMapOf<String, FolderResult>()
-    private val scrollStates = mutableMapOf<String, LazyListState>()
+    private val scrollStates = mutableMapOf<String, LazyGridState>()
     private val loading = mutableMapOf<String, Job>()
 
-    fun scrollState(path: String): LazyListState = scrollStates.getOrPut(path) { LazyListState() }
+    fun scrollState(path: String): LazyGridState = scrollStates.getOrPut(path) { LazyGridState() }
 
     /** Called on every resume: access and folder contents may have changed outside the app. */
     fun refresh() {
@@ -125,13 +131,44 @@ class AveonixViewModel(
         private set
     private var cancelFlag = AtomicBoolean(false)
 
+    var query by mutableStateOf("")
+        private set
+    var sort by mutableStateOf(SortBy.NAME)
+    var only by mutableStateOf<FileKind?>(null)
+    var grid by mutableStateOf(false)
+    var preview by mutableStateOf<Pair<List<FileEntry>, Int>?>(null)
+    private var found by mutableStateOf(emptyList<FileEntry>())
+    private var searching: Job? = null
+
+    /** Searches this folder and everything inside it, up to 200 matches. */
+    fun search(text: String) {
+        query = text
+        found = emptyList()
+        searching?.cancel()
+        val root = stack?.current?.path ?: return
+        if (text.isBlank()) return
+        searching = viewModelScope.launch {
+            delay(250)
+            found = withContext(Dispatchers.IO) {
+                File(root).walkTopDown().onEnter { !it.name.startsWith('.') }
+                    .onEach { ensureActive() }
+                    .filter { it.path != root && !it.name.startsWith('.') && it.name.contains(text.trim(), ignoreCase = true) }
+                    .take(200)
+                    .map { FileEntry(it.name, it.path, it.isDirectory, if (it.isFile) it.length() else 0L, it.lastModified(), it.list()?.size) }
+                    .toList()
+            }
+        }
+    }
+
+    fun shown(entries: List<FileEntry>) = Arrange.apply(if (query.isBlank()) entries else found, sort, only)
+
     fun toggle(path: String) {
         selection = if (path in selection) selection - path else selection + path
     }
 
     fun selectAll() {
         val shown = listings[stack?.current?.path] as? FolderResult.Success ?: return
-        selection = shown.entries.map { it.path }.toSet()
+        selection = shown(shown.entries).map { it.path }.toSet()
     }
 
     fun clearSelection() {
@@ -395,6 +432,7 @@ class AveonixViewModel(
     }
 
     private fun leaveModes() {
+        search("")
         clearSelection()
         stopEditing()
     }

@@ -46,7 +46,6 @@
 
     <string name="tools_title">The Deck ahead</string>
     <string name="tools_body">Tools appear here as each version lands. Nothing below works yet.</string>
-    <string name="tool_search">Search, sort and thumbnails</string>
     <string name="tool_media">Audio and video players</string>
     <string name="tool_care">Storage care and duplicates</string>
 
@@ -146,4 +145,15 @@
     <string name="close">Close</string>
     <string name="empty_trash">Empty trash</string>
     <string name="empty_confirm">Tap again to delete forever</string>
+    <string name="search_hint">Search this folder</string>
+    <string name="view_list">List</string>
+    <string name="view_grid">Grid</string>
+    <string name="sort_name">Name</string>
+    <string name="sort_newest">Newest</string>
+    <string name="sort_largest">Largest</string>
+    <string name="sort_type">Type</string>
+    <string name="only_images">Images</string>
+    <string name="only_videos">Videos</string>
+    <string name="only_audio">Audio</string>
+    <string name="only_docs">Documents</string>
 </resources>

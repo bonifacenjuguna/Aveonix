@@ -22,7 +22,6 @@ import androidx.compose.ui.unit.dp
 import com.aveonix.app.R
 
 private val ahead = listOf(
-    "0.4" to R.string.tool_search,
     "1.1" to R.string.tool_media,
     "2.1" to R.string.tool_care,
 )
@@ -44,15 +43,11 @@ fun ToolsScreen(onMenu: () -> Unit) {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        // Each sheet sits a little further back in the Deck.
-                        .padding(horizontal = (index * 4).dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainer)
-                        .padding(20.dp),
+                        .padding(horizontal = 8.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Text(version, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                    Text(version, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                     Text(stringResource(title))
                 }
             }

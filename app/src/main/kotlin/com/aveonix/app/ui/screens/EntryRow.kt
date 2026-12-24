@@ -1,5 +1,6 @@
 package com.aveonix.app.ui.screens
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -99,7 +100,7 @@ fun EntryRow(
                 Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(tint.copy(alpha = 0.18f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Glyphs.of(entry.kind), contentDescription = null, tint = tint)
+                Thumb(entry, Modifier.fillMaxSize())
             }
             Box(
                 Modifier

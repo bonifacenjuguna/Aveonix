@@ -1,15 +1,16 @@
 # Aveonix Roadmap
 
-Current version: 0.3.0
+Current version: 0.4.0
 
 `[x]` built  ·  `[ ]` not started. A version is **confirmed** only after CI is green and the phone checklist in [docs/QUALITY.md](docs/QUALITY.md) passes.
 
 | Version | Theme | Status |
 |---|---|---|
 | 0.1 | App shell and browsing | ✅ Done (runs on a phone; text visibility fixed in 0.2) |
-| 0.2 | File operations | Built, waiting for build and phone check |
-| 0.3 | Safety | **Next** |
-| 0.4 to 3.2 | Finding files to smart tools | Planned |
+| 0.2 | File operations | Runs on a phone; checklist not confirmed |
+| 0.3 | Safety | Runs on a phone; storage-full handling open |
+| 0.4 | Finding files | Built, not compiled |
+| 0.5 to 3.2 | Later features to smart tools | Planned |
 
 ## Version 0.1 App shell and browsing ✅
 
@@ -45,20 +46,20 @@ Also delivered in 0.2:
 
 ## Version 0.3 Safety
 
-- [ ] Trash bin with restore.
-- [ ] Undo.
-- [ ] Transfer progress and pause.
-- [ ] Name-clash prompts.
-- [ ] Delete, undo and progress animations.
+- [x] Trash bin with restore.
+- [x] Undo.
+- [x] Transfer progress and pause.
+- [x] Name-clash prompts.
+- [x] Delete, undo and progress animations.
 - [ ] Storage-full handling.
 
 ## Version 0.4 Finding files
 
-- [ ] Search by name.
-- [ ] Sort and filter.
-- [ ] Grid and list layouts.
-- [ ] File-type recognition and thumbnails.
-- [ ] Search, sort and layout transitions.
+- [x] Search by name.
+- [x] Sort and filter.
+- [x] Grid and list layouts.
+- [x] File-type recognition and thumbnails.
+- [x] Search, sort and layout transitions.
 
 ## Version 0.5 Quick access
 

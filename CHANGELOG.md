@@ -2,6 +2,10 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow the roadmap.
 
+## [0.4.0]
+
+- Search, sort, filters, grid view, thumbnails, image, video and audio preview. New Home gauge and compact rows.
+
 ## [0.3.0]
 
 - Trash with restore, undo for delete and move, pause, name-clash prompt, liquid progress and ember burst.

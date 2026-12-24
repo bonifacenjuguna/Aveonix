@@ -1,6 +1,6 @@
 AVEONIX - NEW CHAT PROMPT
 Paste this whole file into a new chat and attach the latest project zip.
-Current version: 0.3.0
+Current version: 0.4.0
 Updated: 2026-12-24
 
 ------------------------------------------------------------
@@ -12,32 +12,13 @@ You are continuing Aveonix, my Android file manager and multimedia app
 Read first: docs/HANDOFF.md, docs/PRODUCT.md, docs/ARCHITECTURE.md,
 ROADMAP.md, CHANGELOG.md.
 
-Where we are: 0.1.0 is done and runs on my phone (Android 13). It had black
-on black text, fixed in 0.2.0. 0.2.0 (file operations) is written; core tests
-passed, but the Android part was NOT compiled when written. Ask me for the
-build result and the phone checklist in docs/QUALITY.md and fix failures first.
-Mark 0.2 done in ROADMAP.md only after that.
-
-Next: version 0.3, Safety
-  1. Trash bin with restore
-  2. Undo
-  3. Transfer progress and pause (foreground service)
-  4. Name-clash prompts
-  5. Delete, undo and progress animations
-  6. Storage-full handling
+Where we are: 0.3.0 runs on my phone. 0.4.0 (search, sort, grid, thumbnails,
+previews, new Home) is written but NOT compiled. Ask for the build result first.
+Still open: storage-full handling, transfer foreground service, Trash and
+Arrange tests. Keep the UI compact: no big cards. Next: 0.5 in ROADMAP.md.
 
 Tag format: vX.Y.Z-aveonix-beta.N
 
-Deliver: full zip plus patch zip, commit subject and description and tag as
-PowerShell commands (local commit, no push), ticked ROADMAP.md, CHANGELOG.md,
-and this file updated. UI and UX should be exceptional. Say plainly what you
-tested and what you did not.
-
-------------------------------------------------------------
-COMMANDS FOR 0.2.0 (PowerShell, inside your Aveonix repository)
-Local only. Nothing is pushed. Run one line at a time.
-------------------------------------------------------------
-git add -A
-git commit -m "feat: add file operations and fix invisible text (v0.2.0)" -m "Long-press selection, copy and move with a draggable carry stack, new folder and rename in place, share, and permanent delete with a held press. Nothing is overwritten and a move removes the source only after a complete copy. Progress with cancel. Home tiles and folder summaries. Fixes black text on the black theme. Adds file operation tests and a content colour check."
-git tag -a v0.2.0-aveonix-beta.1 -m "Aveonix 0.2.0 beta 1: file operations, not yet verified on a device"
-git log --oneline --decorate -1
+Deliver: full zip plus patch zip. Commit subject, commit description and tag, each in its own separate text block, plain text only, never as git or PowerShell commands.
+Also ticked ROADMAP.md, CHANGELOG.md and this file updated. UI and UX should be
+exceptional. Say plainly what you tested and what you did not.

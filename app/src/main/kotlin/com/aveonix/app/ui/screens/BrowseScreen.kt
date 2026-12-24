@@ -1,5 +1,7 @@
 package com.aveonix.app.ui.screens
 
+import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.lazy.grid.items
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
@@ -132,9 +134,16 @@ fun BrowseScreen(model: AveonixViewModel, backEnabled: Boolean, onMenu: () -> Un
     fun openFile(entry: FileEntry) {
         when {
             entry.kind == FileKind.APP -> model.show(R.string.apk_later)
+            entry.kind == FileKind.IMAGE || entry.kind == FileKind.VIDEO || entry.kind == FileKind.AUDIO -> {
+                val all = (model.listings[stack.current.path] as? FolderResult.Success)?.entries.orEmpty()
+                val media = model.shown(all).filter { it.kind == entry.kind }
+                model.preview = media to media.indexOfFirst { it.path == entry.path }.coerceAtLeast(0)
+            }
             !openWithAnotherApp(context, entry) -> model.show(R.string.no_app_for_file)
         }
     }
+
+    Preview(model)
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
@@ -143,6 +152,7 @@ fun BrowseScreen(model: AveonixViewModel, backEnabled: Boolean, onMenu: () -> Un
             } else {
                 ScreenHeader(folderName(model, stack.current.path), onMenu, summary(model, stack.current.path))
                 Breadcrumbs(model, stack)
+                FindBar(model)
             }
             AnimatedContent(
                 targetState = stack,
@@ -358,23 +368,25 @@ private fun FolderSheet(
                         onAction = model::startNewFolder,
                     )
                 } else {
+                    val entries = model.shown(result.entries)
                     val list = model.scrollState(path)
                     // Bring the name being typed into view.
                     LaunchedEffect(editing) {
                         val index = when (editing) {
                             Editing.NewFolder -> 0
-                            is Editing.Rename -> result.entries.indexOfFirst { it.path == editing.path }
+                            is Editing.Rename -> entries.indexOfFirst { it.path == editing.path }
                             null -> -1
                         }
                         if (index >= 0) list.animateScrollToItem(index)
                     }
-                    LazyColumn(
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(if (model.grid) 3 else 1),
                         state = list,
                         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 240.dp),
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         if (editing == Editing.NewFolder) {
-                            item(key = "new-folder") {
+                            item(key = "new-folder", span = { GridItemSpan(maxLineSpan) }) {
                                 NameRow(
                                     kind = FileKind.FOLDER,
                                     initial = "",
@@ -386,7 +398,19 @@ private fun FolderSheet(
                                 )
                             }
                         }
-                        items(result.entries, key = { it.path }) { entry ->
+                        items(entries, key = { it.path }) { entry ->
+                            if (model.grid && !(editing is Editing.Rename && editing.path == entry.path)) {
+                                GridCell(
+                                    entry, entry.path in model.selection, Modifier.animateItem(),
+                                    onClick = {
+                                        if (model.selection.isNotEmpty()) model.toggle(entry.path)
+                                        else if (entry.isFolder) onOpenFolder(entry, 0.5f, 0.5f)
+                                        else if (model.carry == null) onOpenFile(entry)
+                                    },
+                                    onLongClick = { if (model.carry == null) model.toggle(entry.path) },
+                                )
+                                return@items
+                            }
                             if (editing is Editing.Rename && editing.path == entry.path) {
                                 NameRow(
                                     kind = entry.kind,
