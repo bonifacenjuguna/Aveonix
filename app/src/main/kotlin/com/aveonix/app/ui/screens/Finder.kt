@@ -129,7 +129,9 @@ fun FindBar(model: AveonixViewModel) {
 /** Full-screen swipeable preview of images, video and audio. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun Preview(model: AveonixViewModel) {
+fun Preview(model: AveonixViewModel, fromPage: Boolean = false) {
+    // Only one of the two callers may show it, or a video would play twice.
+    if (fromPage != (model.collection != null)) return
     val (items, start) = model.preview ?: return
     Dialog({ model.preview = null }, DialogProperties(usePlatformDefaultWidth = false)) {
         val reduced = LocalReducedMotion.current

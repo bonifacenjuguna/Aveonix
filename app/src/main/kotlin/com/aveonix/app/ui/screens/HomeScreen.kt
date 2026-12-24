@@ -82,8 +82,8 @@ private fun Levitator(category: Category, count: Int?, modifier: Modifier, onOpe
     val lift by animateFloatAsState(if (held) 1f else 0f, Motion.playful(), label = "lift")
     fun open() {
         scope.launch {
-            if (!reduced) warp.animateTo(1f, tween(420, easing = FastOutLinearInEasing))
             onOpen()
+            if (!reduced) warp.animateTo(1f, tween(160, easing = FastOutLinearInEasing))
             warp.animateTo(0f, Motion.playful())
         }
     }

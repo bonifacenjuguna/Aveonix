@@ -168,4 +168,12 @@
     <string name="renamed_all">Renamed</string>
     <string name="renamed_some">Some names were taken and left unchanged</string>
     <string name="accent_number">Accent color %1$d</string>
+    <string name="back">Back</string>
+    <string name="play_all">Play all</string>
+    <string name="shuffle">Shuffle</string>
+    <string name="info">Info</string>
+    <string name="play">Play</string>
+    <string name="previous">Previous</string>
+    <string name="next">Next</string>
+    <string name="minimize">Minimize</string>
 </resources>

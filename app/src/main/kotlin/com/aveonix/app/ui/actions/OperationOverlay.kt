@@ -70,6 +70,8 @@ fun OperationOverlay(model: AveonixViewModel, raised: Boolean) {
         }
     }
     Box(Modifier.fillMaxSize()) {
+        QuickAccess(model)
+        PlayerDock(model.player, Modifier.align(Alignment.BottomCenter))
         model.busy?.let { busy ->
             BusyPill(busy, model.paused, model::togglePause, model::cancelOperation, Modifier.align(Alignment.TopCenter))
         }
@@ -83,7 +85,6 @@ fun OperationOverlay(model: AveonixViewModel, raised: Boolean) {
         EmberBurst(model.burst)
         DeleteSheet(model)
         TrashScreen(model)
-        QuickAccess(model)
         ClashDialog(model)
     }
 }

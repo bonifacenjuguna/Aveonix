@@ -30,41 +30,8 @@ import java.util.Date
 @Composable
 fun QuickAccess(model: AveonixViewModel) {
     val context = LocalContext.current
-    model.collection?.let { (title, entries) ->
-        Dialog({ model.collection = null }, DialogProperties(usePlatformDefaultWidth = false)) {
-            Surface(Modifier.fillMaxSize()) {
-                Column(Modifier.safeDrawingPadding().padding(12.dp)) {
-                    TextButton({ model.collection = null }) { Text(stringResource(R.string.close)) }
-                    Text(stringResource(title), style = MaterialTheme.typography.headlineMedium)
-                    if (entries.isEmpty()) Text(stringResource(R.string.nothing_yet))
-                    LazyColumn {
-                        items(entries, key = { it.path }) { entry ->
-                            ListItem(
-                                modifier = Modifier.animateItem().clickable {
-                                    val media = entry.kind == FileKind.IMAGE || entry.kind == FileKind.VIDEO || entry.kind == FileKind.AUDIO
-                                    when {
-                                        entry.isFolder -> {
-                                            val root = model.volumes.firstOrNull { entry.path.startsWith(it.path) }
-                                            if (root != null) {
-                                                model.collection = null
-                                                model.browse(root.path, entry.path)
-                                            }
-                                        }
-                                        media -> model.preview = listOf(entry) to 0
-                                        !openWithAnotherApp(context, entry) -> model.show(R.string.no_app_for_file)
-                                    }
-                                },
-                                leadingContent = { Thumb(entry, Modifier.size(44.dp).clip(RoundedCornerShape(10.dp))) },
-                                headlineContent = { Text(entry.name) },
-                                supportingContent = { Text(File(entry.path).parent.orEmpty()) },
-                            )
-                        }
-                    }
-                }
-            }
-            Preview(model)
-        }
-    }
+    CollectionPage(model)
+    Preview(model, fromPage = true)
     model.reading?.let { path ->
         val text by produceState("", path) {
             value = withContext(Dispatchers.IO) {

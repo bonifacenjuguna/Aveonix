@@ -1,6 +1,6 @@
 AVEONIX - NEW CHAT PROMPT
 Paste this whole file into a new chat and attach the latest project zip.
-Current version: 1.0.0
+Current version: 1.1.0
 Updated: 2026-12-24
 
 ------------------------------------------------------------
@@ -12,11 +12,12 @@ You are continuing Aveonix, my Android file manager and multimedia app
 Read first: docs/HANDOFF.md, docs/PRODUCT.md, docs/ARCHITECTURE.md,
 ROADMAP.md, CHANGELOG.md.
 
-Where we are: 0.6.0 runs on my phone. 1.0.0 (text preview, image zoom, accents,
-new drawer, round orb, touch-only card animation) is written but NOT compiled.
-Ask for the build result first. Open: folder deck sheets, two panes, USB OTG,
+Where we are: 1.0.0 runs on my phone. 1.1.0 (collection pages, shared scan,
+audio player) is written but NOT compiled. Ask for the build result first.
+Open in 1.1: background playback notification, playlists, history, equalizer,
+amplification, sleep timer. Older: folder deck sheets, two panes, USB OTG,
 storage-full handling, transfer foreground service, tests, multi-device testing.
-Next: 1.1 Audio. Taste: futuristic, round orb, cards still until touched.
+Rules: full pages, never pop-ups for lists; transitions must start instantly.
 
 Tag format: vX.Y.Z-aveonix-beta.N
 

@@ -1,6 +1,6 @@
 # Aveonix Roadmap
 
-Current version: 1.0.0
+Current version: 1.1.0
 
 `[x]` built  ·  `[ ]` not started. A version is **confirmed** only after CI is green and the phone checklist in [docs/QUALITY.md](docs/QUALITY.md) passes.
 
@@ -12,7 +12,8 @@ Current version: 1.0.0
 | 0.4 | Finding files | Runs on a phone |
 | 0.5 | Quick access | Runs on a phone |
 | 0.6 | Power browsing | Runs on a phone; folder sheets and OTG open |
-| 1.0 | First release | Built, not compiled; multi-device testing open |
+| 1.0 | First release | Runs on a phone; multi-device testing open |
+| 1.1 | Audio | Partly built, not compiled; background notification, playlists, equalizer open |
 | 0.6 to 3.2 | Later features to smart tools | Planned |
 
 ## Version 0.1 App shell and browsing ✅
@@ -87,11 +88,11 @@ Also delivered in 0.2:
 
 ## Version 1.1 Audio
 
-- [ ] Basic playback.
+- [x] Basic playback.
 - [ ] Background playback and notification.
 - [ ] Queues, playlists and history.
 - [ ] Equalizer, amplification, speed and sleep timer.
-- [ ] Morphing audio player.
+- [x] Morphing audio player.
 
 ## Version 1.2 Video
 

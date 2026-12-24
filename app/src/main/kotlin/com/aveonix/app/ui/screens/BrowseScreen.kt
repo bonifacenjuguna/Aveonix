@@ -138,13 +138,14 @@ fun BrowseScreen(model: AveonixViewModel, backEnabled: Boolean, onMenu: () -> Un
             entry.kind == FileKind.IMAGE || entry.kind == FileKind.VIDEO || entry.kind == FileKind.AUDIO -> {
                 val all = (model.listings[stack.current.path] as? FolderResult.Success)?.entries.orEmpty()
                 val media = model.shown(all).filter { it.kind == entry.kind }
-                model.preview = media to media.indexOfFirst { it.path == entry.path }.coerceAtLeast(0)
+                val at = media.indexOfFirst { it.path == entry.path }.coerceAtLeast(0)
+                if (entry.kind == FileKind.AUDIO) model.player.play(media, at) else model.preview = media to at
             }
             !openWithAnotherApp(context, entry) -> model.show(R.string.no_app_for_file)
         }
     }
 
-    if (model.collection == null) Preview(model)
+    Preview(model)
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {

@@ -199,6 +199,7 @@ class AveonixViewModel(
     fun openFavorites() {
         viewModelScope.launch {
             val list = withContext(Dispatchers.IO) { favorites.map(::File).filter { it.exists() }.map(::entry) }
+            loading = false
             collection = R.string.drawer_favorites to list.sortedBy { it.name.lowercase() }
         }
     }
@@ -215,6 +216,7 @@ class AveonixViewModel(
                     .map { entry(it.first) }
                     .toList()
             }
+            loading = false
             collection = R.string.recent to list
         }
     }
@@ -235,25 +237,47 @@ class AveonixViewModel(
         }
     }
 
-    suspend fun countCategories() {
-        counts = withContext(Dispatchers.IO) {
-            val tally = Category.entries.associateWith { 0 }.toMutableMap()
-            files().forEach { f ->
-                Category.entries.forEach { if (matches(f, it)) tally[it] = tally.getValue(it) + 1 }
+    /** One scan feeds both the counts and the pages, so opening a page is instant. */
+    private var index: Map<Category, List<File>>? = null
+    private var scan: Job? = null
+    var loading by mutableStateOf(false)
+        private set
+    private var opening: Job? = null
+
+    fun countCategories() {
+        scan?.cancel()
+        scan = viewModelScope.launch {
+            val built = withContext(Dispatchers.IO) {
+                val lists = Category.entries.associateWith { mutableListOf<Pair<File, Long>>() }
+                files().forEach { f ->
+                    ensureActive()
+                    val time = f.lastModified()
+                    Category.entries.forEach { if (matches(f, it)) lists.getValue(it) += f to time }
+                }
+                lists.mapValues { list -> list.value.sortedByDescending { it.second }.map { it.first } }
             }
-            tally
+            index = built
+            counts = built.mapValues { it.value.size }
         }
     }
 
     fun openCategory(category: Category) {
-        viewModelScope.launch {
-            val list = withContext(Dispatchers.IO) {
-                files().filter { matches(it, category) }.map { it to it.lastModified() }
-                    .sortedByDescending { it.second }.take(500).map { entry(it.first) }.toList()
+        opening?.cancel()
+        collection = category.title to emptyList()
+        loading = true
+        opening = viewModelScope.launch {
+            if (index == null) {
+                if (scan?.isActive != true) countCategories()
+                scan?.join()
             }
-            collection = category.title to list
+            val list = withContext(Dispatchers.IO) { index?.get(category).orEmpty().filter { it.exists() }.take(500).map(::entry) }
+            if (collection?.first == category.title) collection = category.title to list
+            loading = false
         }
     }
+
+    val player = Player(application)
+    override fun onCleared() = player.stop()
 
     var renaming by mutableStateOf<List<String>?>(null)
 

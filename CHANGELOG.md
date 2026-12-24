@@ -2,6 +2,10 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow the roadmap.
 
+## [1.1.0]
+
+- Collections open as real pages and load from one shared scan. In-app audio player with queue, speed and morphing shape.
+
 ## [1.0.0]
 
 - Text preview, double-tap image zoom, accent colors, new drawer, round orb, cards animate on touch.
