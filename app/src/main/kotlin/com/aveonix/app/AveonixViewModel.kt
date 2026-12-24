@@ -199,7 +199,7 @@ class AveonixViewModel(
     fun openFavorites() {
         viewModelScope.launch {
             val list = withContext(Dispatchers.IO) { favorites.map(::File).filter { it.exists() }.map(::entry) }
-            loading = false
+            pageLoading = false
             collection = R.string.drawer_favorites to list.sortedBy { it.name.lowercase() }
         }
     }
@@ -216,7 +216,7 @@ class AveonixViewModel(
                     .map { entry(it.first) }
                     .toList()
             }
-            loading = false
+            pageLoading = false
             collection = R.string.recent to list
         }
     }
@@ -240,7 +240,7 @@ class AveonixViewModel(
     /** One scan feeds both the counts and the pages, so opening a page is instant. */
     private var index: Map<Category, List<File>>? = null
     private var scan: Job? = null
-    var loading by mutableStateOf(false)
+    var pageLoading by mutableStateOf(false)
         private set
     private var opening: Job? = null
 
@@ -264,7 +264,7 @@ class AveonixViewModel(
     fun openCategory(category: Category) {
         opening?.cancel()
         collection = category.title to emptyList()
-        loading = true
+        pageLoading = true
         opening = viewModelScope.launch {
             if (index == null) {
                 if (scan?.isActive != true) countCategories()
@@ -272,7 +272,7 @@ class AveonixViewModel(
             }
             val list = withContext(Dispatchers.IO) { index?.get(category).orEmpty().filter { it.exists() }.take(500).map(::entry) }
             if (collection?.first == category.title) collection = category.title to list
-            loading = false
+            pageLoading = false
         }
     }
 

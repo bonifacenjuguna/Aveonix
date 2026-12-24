@@ -71,7 +71,7 @@ fun CollectionPage(model: AveonixViewModel) {
                     Button({ model.player.play(songs, 0) }) { Text(stringResource(R.string.play_all)) }
                     OutlinedButton({ model.player.play(songs.shuffled(), 0) }) { Text(stringResource(R.string.shuffle)) }
                 }
-                if (model.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (model.pageLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 else if (entries.isEmpty()) Text(stringResource(R.string.nothing_yet))
                 LazyVerticalGrid(
                     GridCells.Fixed(if (visual) 3 else 1),
