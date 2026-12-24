@@ -1,16 +1,17 @@
 # Aveonix Roadmap
 
-Current version: 0.1.0
+Current version: 0.2.0
 
 `[x]` built  ·  `[ ]` not started. A version is **confirmed** only after CI is green and the phone checklist in [docs/QUALITY.md](docs/QUALITY.md) passes.
 
 | Version | Theme | Status |
 |---|---|---|
-| 0.1 | App shell and browsing | Built, waiting for first CI build and phone check |
-| 0.2 | File operations | **Next** |
-| 0.3 to 3.2 | Safety to smart tools | Planned |
+| 0.1 | App shell and browsing | ✅ Done (runs on a phone; text visibility fixed in 0.2) |
+| 0.2 | File operations | Built, waiting for build and phone check |
+| 0.3 | Safety | **Next** |
+| 0.4 to 3.2 | Finding files to smart tools | Planned |
 
-## Version 0.1 App shell and browsing
+## Version 0.1 App shell and browsing ✅
 
 - [x] Create the project with Kotlin and Compose.
 - [x] Add light and AMOLED themes, bottom navigation and side drawer.
@@ -30,11 +31,17 @@ Delivered beyond the plan in 0.1:
 
 ## Version 0.2 File operations
 
-- [ ] Create folders and rename.
-- [ ] Delete with confirmation.
-- [ ] Copy and move.
-- [ ] Multi-select and share.
-- [ ] Long-press lift, Carry and rename transitions.
+- [x] Create folders and rename.
+- [x] Delete with confirmation.
+- [x] Copy and move.
+- [x] Multi-select and share.
+- [x] Long-press lift, Carry and rename transitions.
+
+Also delivered in 0.2:
+
+- [x] Fix: titles, names and icons were black on black
+- [x] Draggable carry stack, hold-to-delete, progress with cancel
+- [x] Home tiles with item counts, folder summaries, New folder button
 
 ## Version 0.3 Safety
 

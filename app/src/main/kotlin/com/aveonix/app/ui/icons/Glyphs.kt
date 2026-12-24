@@ -22,6 +22,15 @@ object Glyphs {
     val Drive = glyph("drive", "M4 5h16v14H4zM4 14h16M16.500 17h.500")
     val Lock = glyph("lock", "M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3")
 
+    val Plus = glyph("plus", "M12 5v14M5 12h14")
+    val Copy = glyph("copy", "M9 9h11v11H9zM5 15H4V4h11v1")
+    val Move = glyph("move", "M3 7h6l2 2h10v10H3zM9 14h7M13 11l3 3-3 3")
+    val Rename = glyph("rename", "M4 20h4L19 9l-4-4L4 16zM13 7l4 4")
+    val Share = glyph("share", "M12 4v11M8 8l4-4 4 4M5 13v7h14v-7")
+    val Check = glyph("check", "M5 13l4 4L19 7")
+    val Close = glyph("close", "M6 6l12 12M18 6L6 18")
+    val SelectAll = glyph("select_all", "M4 4h16v16H4zM8 12l3 3 5-6")
+
     private val Folder = glyph("folder", "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z")
     private val Image = glyph("image", "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.500")
     private val Video = glyph("video", "M4 6h16v12H4zM10 9l5 3-5 3z")

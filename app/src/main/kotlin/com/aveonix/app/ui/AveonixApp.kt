@@ -11,6 +11,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -38,6 +41,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aveonix.app.AveonixViewModel
 import com.aveonix.app.Tab
 import com.aveonix.app.data.StorageAccess
+import com.aveonix.app.ui.actions.OperationOverlay
 import com.aveonix.app.ui.screens.AccessScreen
 import com.aveonix.app.ui.screens.BrowseScreen
 import com.aveonix.app.ui.screens.HomeScreen
@@ -115,14 +119,14 @@ private fun AccessRequest(model: AveonixViewModel) {
         denied = model.askedForAccess,
         onGrant = {
             val blocked = model.askedForAccess &&
-                activity?.shouldShowRequestPermissionRationale(Manifest.permission.READ_EXTERNAL_STORAGE) == false
+                activity?.shouldShowRequestPermissionRationale(Manifest.permission.WRITE_EXTERNAL_STORAGE) == false
             model.onAccessRequested()
             if (StorageAccess.usesSettingsScreen) {
                 StorageAccess.openAllFilesSettings(context)
             } else if (blocked) {
                 StorageAccess.openAppDetails(context)
             } else {
-                legacyRequest.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
+                legacyRequest.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
             }
         },
     )
@@ -177,15 +181,26 @@ private fun Shell(model: AveonixViewModel) {
                 }
             }
 
-            FloatingBar(
-                selected = model.tab,
-                compact = barState.compact,
-                onSelect = {
-                    barState.expand()
-                    model.select(it)
-                },
+            // Selection and carry bring their own controls, so the tabs step aside.
+            val inTask = model.tab == Tab.BROWSE &&
+                (model.selection.isNotEmpty() || model.carry != null || model.editing != null)
+            AnimatedVisibility(
+                visible = !inTask,
+                enter = slideInVertically(Motion.smooth()) { it } + fadeIn(Motion.smooth()),
+                exit = slideOutVertically(Motion.quick()) { it } + fadeOut(Motion.quick()),
                 modifier = Modifier.align(Alignment.BottomCenter),
-            )
+            ) {
+                FloatingBar(
+                    selected = model.tab,
+                    compact = barState.compact,
+                    onSelect = {
+                        barState.expand()
+                        model.select(it)
+                    },
+                )
+            }
+
+            OperationOverlay(model, raised = inTask)
         }
     }
 }

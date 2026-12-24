@@ -46,7 +46,6 @@
 
     <string name="tools_title">The Deck ahead</string>
     <string name="tools_body">Tools appear here as each version lands. Nothing below works yet.</string>
-    <string name="tool_ops">Copy, move, rename and delete</string>
     <string name="tool_trash">Trash, undo and safe transfers</string>
     <string name="tool_search">Search, sort and thumbnails</string>
     <string name="tool_media">Audio and video players</string>
@@ -62,4 +61,77 @@
     <string name="drawer_reduce_motion">Reduce motion</string>
     <string name="soon_in">Coming in %1$s</string>
     <string name="version_label">Version %1$s</string>
+
+    <string name="new_folder">New folder</string>
+    <string name="new_folder_hint">Folder name</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_move">Move</string>
+    <string name="action_rename">Rename</string>
+    <string name="action_share">Share</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_select">Select</string>
+    <string name="action_select_all">Select all</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_confirm">Confirm</string>
+    <string name="action_drop">Drop here</string>
+    <plurals name="selected_count">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <plurals name="carry_copy">
+        <item quantity="one">Copying %d item</item>
+        <item quantity="other">Copying %d items</item>
+    </plurals>
+    <plurals name="carry_move">
+        <item quantity="one">Moving %d item</item>
+        <item quantity="other">Moving %d items</item>
+    </plurals>
+    <string name="carry_hint">Drag the stack onto a folder, or open one and drop</string>
+    <plurals name="delete_title">
+        <item quantity="one">Delete %d item forever?</item>
+        <item quantity="other">Delete %d items forever?</item>
+    </plurals>
+    <string name="delete_body">There is no trash yet (it arrives in 0.3). This cannot be undone.</string>
+    <string name="delete_hold">Hold to delete</string>
+    <string name="and_more">and %d more</string>
+    <string name="busy_copy">Copying</string>
+    <string name="busy_move">Moving</string>
+    <string name="busy_delete">Deleting</string>
+    <string name="keep_open">Keep Aveonix open</string>
+    <plurals name="done_copy">
+        <item quantity="one">Copied %d item</item>
+        <item quantity="other">Copied %d items</item>
+    </plurals>
+    <plurals name="done_move">
+        <item quantity="one">Moved %d item</item>
+        <item quantity="other">Moved %d items</item>
+    </plurals>
+    <plurals name="done_delete">
+        <item quantity="one">Deleted %d item</item>
+        <item quantity="other">Deleted %d items</item>
+    </plurals>
+    <string name="done_kept_both">%1$s. Names were taken, so both were kept.</string>
+    <string name="done_some_failed">%1$s. %2$d could not be finished: %3$s</string>
+    <string name="done_cancelled">Stopped. Finished items stay; unfinished ones were not changed.</string>
+    <string name="done_nothing">Already in this folder.</string>
+    <string name="problem_name_empty">Type a name.</string>
+    <string name="problem_name_chars">A name cannot contain / \\ : * ? \" &lt; > |</string>
+    <string name="problem_name_reserved">That name is reserved.</string>
+    <string name="problem_name_long">That name is too long.</string>
+    <string name="problem_taken">Something here already has that name.</string>
+    <string name="problem_missing">it is no longer there.</string>
+    <string name="problem_into_itself">a folder cannot go inside itself.</string>
+    <string name="problem_space">not enough free space.</string>
+    <string name="problem_failed">Android did not allow it.</string>
+    <string name="share_failed">These files cannot be shared.</string>
+    <string name="storage_used">%1$d%% used</string>
+    <string name="folder_summary">%1$s · %2$s</string>
+    <plurals name="folder_count">
+        <item quantity="one">%d folder</item>
+        <item quantity="other">%d folders</item>
+    </plurals>
+    <plurals name="file_count">
+        <item quantity="one">%d file</item>
+        <item quantity="other">%d files</item>
+    </plurals>
 </resources>

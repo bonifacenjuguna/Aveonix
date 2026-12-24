@@ -1,5 +1,6 @@
 package com.aveonix.app.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
@@ -10,15 +11,17 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -29,13 +32,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,49 +49,58 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aveonix.app.AveonixViewModel
+import com.aveonix.app.Editing
 import com.aveonix.app.R
 import com.aveonix.app.data.openWithAnotherApp
+import com.aveonix.app.data.shareFiles
+import com.aveonix.app.ui.actions.CarryDock
+import com.aveonix.app.ui.actions.SelectionBar
 import com.aveonix.app.ui.icons.Glyphs
 import com.aveonix.app.ui.theme.LocalReducedMotion
 import com.aveonix.app.ui.theme.Motion
-import com.aveonix.app.ui.theme.kindTint
 import com.aveonix.core.FileEntry
 import com.aveonix.core.FileKind
+import com.aveonix.core.FileNames
 import com.aveonix.core.FolderResult
 import com.aveonix.core.FolderStack
-import com.aveonix.core.Format
 import com.aveonix.core.ReadProblem
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import java.io.File
-import java.text.DateFormat
-import java.util.Date
 
 @Composable
 fun BrowseScreen(model: AveonixViewModel, backEnabled: Boolean, onMenu: () -> Unit) {
     val stack = model.stack ?: return
     val reduced = LocalReducedMotion.current
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    val snackbar = remember { SnackbarHostState() }
-    val noApp = stringResource(R.string.no_app_for_file)
-    val apkLater = stringResource(R.string.apk_later)
+    val selecting = model.selection.isNotEmpty()
+    val carry = model.carry
+    val editing = model.editing
+
+    // Folder rows report where they are, so the carry stack can find them.
+    val targets = remember { mutableMapOf<String, LayoutCoordinates>() }
+    var hovered by remember { mutableStateOf<String?>(null) }
+    var dockBounds by remember { mutableStateOf(Rect.Zero) }
 
     // The sheet follows the back gesture and springs home if the finger returns.
     val back = remember { Animatable(0f) }
     var backPath by remember { mutableStateOf<String?>(null) }
-    PredictiveBackHandler(enabled = backEnabled && stack.canGoUp) { events ->
+    PredictiveBackHandler(enabled = backEnabled && stack.canGoUp && !selecting && editing == null) { events ->
         back.snapTo(0f)
         backPath = stack.current.path
         try {
@@ -105,26 +118,38 @@ fun BrowseScreen(model: AveonixViewModel, backEnabled: Boolean, onMenu: () -> Un
             back.snapTo(0f)
         }
     }
+    BackHandler(enabled = backEnabled && (selecting || editing != null)) {
+        when {
+            model.confirmingDelete -> model.keepAfterAll()
+            editing != null -> model.stopEditing()
+            else -> model.clearSelection()
+        }
+    }
+    BackHandler(enabled = backEnabled && carry != null && !stack.canGoUp && !selecting && editing == null) {
+        model.cancelCarry()
+    }
 
     fun openFile(entry: FileEntry) {
-        val message = when {
-            entry.kind == FileKind.APP -> apkLater
-            openWithAnotherApp(context, entry) -> null
-            else -> noApp
+        when {
+            entry.kind == FileKind.APP -> model.show(R.string.apk_later)
+            !openWithAnotherApp(context, entry) -> model.show(R.string.no_app_for_file)
         }
-        if (message != null) scope.launch { snackbar.showSnackbar(message) }
     }
 
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            ScreenHeader(folderName(model, stack.current.path), onMenu)
-            Breadcrumbs(model, stack)
+        Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
+            if (selecting) {
+                SelectionHeader(model.selection.size, model::clearSelection, model::selectAll)
+            } else {
+                ScreenHeader(folderName(model, stack.current.path), onMenu, summary(model, stack.current.path))
+                Breadcrumbs(model, stack)
+            }
             AnimatedContent(
                 targetState = stack,
                 contentKey = { it.current.path },
                 transitionSpec = { unfold(initialState, targetState, reduced) },
                 label = "folders",
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
             ) { shown ->
                 val path = shown.current.path
                 Box(
@@ -144,14 +169,106 @@ fun BrowseScreen(model: AveonixViewModel, backEnabled: Boolean, onMenu: () -> Un
                         model = model,
                         path = path,
                         canGoUp = shown.canGoUp,
+                        targets = targets,
+                        hovered = hovered,
                         onOpenFolder = { entry, x, y -> model.openFolder(entry.path, x, y) },
                         onOpenFile = ::openFile,
                     )
                 }
             }
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 104.dp))
+
+        if (!selecting && carry == null && editing == null) {
+            ExtendedFloatingActionButton(
+                onClick = model::startNewFolder,
+                icon = { Icon(Glyphs.Plus, contentDescription = null) },
+                text = { Text(stringResource(R.string.new_folder)) },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .padding(end = 20.dp, bottom = 96.dp),
+            )
+        }
+        if (selecting) {
+            val chosen = model.selection.toList()
+            // From the listing already in memory, not the disk: Select all can mean hundreds.
+            val shown = (model.listings[stack.current.path] as? FolderResult.Success)?.entries.orEmpty()
+            val hasFolder = shown.any { it.isFolder && it.path in model.selection }
+            SelectionBar(
+                canRename = chosen.size == 1,
+                canShare = !hasFolder,
+                onCopy = { model.startCarry(move = false) },
+                onMove = { model.startCarry(move = true) },
+                onRename = model::startRename,
+                onShare = { if (!shareFiles(context, chosen)) model.show(R.string.share_failed) },
+                onDelete = model::askDelete,
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
+            )
+        } else if (carry != null && editing == null) {
+            CarryDock(
+                carry = carry,
+                onDrag = { finger ->
+                    // Never drop into a row hidden behind the dock.
+                    val found = if (dockBounds.contains(finger)) {
+                        null
+                    } else {
+                        targets.entries.firstOrNull {
+                            it.key !in carry.paths && it.value.isAttached && it.value.boundsInRoot().contains(finger)
+                        }?.key
+                    }
+                    if (found != hovered) {
+                        hovered = found
+                        if (found != null) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    }
+                },
+                onRelease = {
+                    hovered?.let(model::drop)
+                    hovered = null
+                },
+                onPlaced = { dockBounds = it },
+                onNewFolder = model::startNewFolder,
+                onCancel = model::cancelCarry,
+                onDrop = { model.drop(stack.current.path) },
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
+            )
+        }
     }
+}
+
+@Composable
+private fun SelectionHeader(count: Int, onClose: () -> Unit, onSelectAll: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onClose) {
+            Icon(Glyphs.Close, contentDescription = stringResource(R.string.action_cancel))
+        }
+        Text(
+            pluralStringResource(R.plurals.selected_count, count, count),
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f).padding(start = 8.dp),
+        )
+        IconButton(onClick = onSelectAll) {
+            Icon(Glyphs.SelectAll, contentDescription = stringResource(R.string.action_select_all))
+        }
+    }
+}
+
+/** "12 folders · 4 files", or nothing while loading. */
+@Composable
+private fun summary(model: AveonixViewModel, path: String): String? {
+    val entries = (model.listings[path] as? FolderResult.Success)?.entries ?: return null
+    val folders = entries.count { it.isFolder }
+    val files = entries.size - folders
+    return stringResource(
+        R.string.folder_summary,
+        pluralStringResource(R.plurals.folder_count, folders, folders),
+        pluralStringResource(R.plurals.file_count, files, files),
+    )
 }
 
 /** Opening grows the sheet out of the tapped row; going back folds it into the same row. */
@@ -205,11 +322,17 @@ private fun FolderSheet(
     model: AveonixViewModel,
     path: String,
     canGoUp: Boolean,
+    targets: MutableMap<String, LayoutCoordinates>,
+    hovered: String?,
     onOpenFolder: (FileEntry, Float, Float) -> Unit,
     onOpenFile: (FileEntry) -> Unit,
 ) {
     // Where this sheet sits, so a tapped row can be located inside it.
     var sheet by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val haptics = LocalHapticFeedback.current
+    val editing = model.editing.takeIf { model.stack?.current?.path == path }
+    val error = model.editError?.let { stringResource(it) }
+
     Box(Modifier.fillMaxSize().onGloballyPositioned { sheet = it }) {
         when (val result = model.listings[path]) {
             null -> Placeholders()
@@ -227,87 +350,97 @@ private fun FolderSheet(
             )
 
             is FolderResult.Success ->
-                if (result.entries.isEmpty()) {
+                if (result.entries.isEmpty() && editing != Editing.NewFolder) {
                     Message(
                         title = stringResource(R.string.folder_empty_title),
                         body = stringResource(R.string.folder_empty_body),
+                        action = if (model.carry == null) stringResource(R.string.new_folder) else null,
+                        onAction = model::startNewFolder,
                     )
                 } else {
+                    val list = model.scrollState(path)
+                    // Bring the name being typed into view.
+                    LaunchedEffect(editing) {
+                        val index = when (editing) {
+                            Editing.NewFolder -> 0
+                            is Editing.Rename -> result.entries.indexOfFirst { it.path == editing.path }
+                            null -> -1
+                        }
+                        if (index >= 0) list.animateScrollToItem(index)
+                    }
                     LazyColumn(
-                        state = model.scrollState(path),
-                        contentPadding = ListPadding,
+                        state = list,
+                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 240.dp),
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        items(result.entries, key = { it.path }) { entry ->
-                            EntryRow(entry) { row ->
-                                val parent = sheet?.boundsInRoot()
-                                if (!entry.isFolder) {
-                                    onOpenFile(entry)
-                                } else if (parent == null || row == null || parent.height <= 0f) {
-                                    onOpenFolder(entry, 0.5f, 0.5f)
-                                } else {
-                                    val tapped = row.boundsInRoot().center
-                                    onOpenFolder(
-                                        entry,
-                                        (tapped.x - parent.left) / parent.width,
-                                        (tapped.y - parent.top) / parent.height,
-                                    )
-                                }
+                        if (editing == Editing.NewFolder) {
+                            item(key = "new-folder") {
+                                NameRow(
+                                    kind = FileKind.FOLDER,
+                                    initial = "",
+                                    selectTo = 0,
+                                    error = error,
+                                    onChange = model::nameChanged,
+                                    onDone = model::commitName,
+                                    onCancel = model::stopEditing,
+                                )
                             }
+                        }
+                        items(result.entries, key = { it.path }) { entry ->
+                            if (editing is Editing.Rename && editing.path == entry.path) {
+                                NameRow(
+                                    kind = entry.kind,
+                                    initial = entry.name,
+                                    selectTo = FileNames.stemLength(entry.name, entry.isFolder),
+                                    error = error,
+                                    onChange = model::nameChanged,
+                                    onDone = model::commitName,
+                                    onCancel = model::stopEditing,
+                                )
+                                return@items
+                            }
+                            if (entry.isFolder) {
+                                DisposableEffect(entry.path) { onDispose { targets.remove(entry.path) } }
+                            }
+                            EntryRow(
+                                entry = entry,
+                                selected = entry.path in model.selection,
+                                target = hovered == entry.path,
+                                carried = model.carry?.paths?.contains(entry.path) == true,
+                                modifier = Modifier
+                                    .animateItem()
+                                    .onGloballyPositioned {
+                                        if (entry.isFolder) targets[entry.path] = it
+                                    },
+                                onLongClick = {
+                                    if (model.carry == null) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        model.toggle(entry.path)
+                                    }
+                                },
+                                onClick = { row ->
+                                    val parent = sheet?.boundsInRoot()
+                                    if (model.selection.isNotEmpty()) {
+                                        model.toggle(entry.path)
+                                    } else if (!entry.isFolder) {
+                                        if (model.carry == null) onOpenFile(entry)
+                                    } else if (parent == null || row == null || parent.height <= 0f) {
+                                        onOpenFolder(entry, 0.5f, 0.5f)
+                                    } else {
+                                        val tapped = row.boundsInRoot().center
+                                        onOpenFolder(
+                                            entry,
+                                            (tapped.x - parent.left) / parent.width,
+                                            (tapped.y - parent.top) / parent.height,
+                                        )
+                                    }
+                                },
+                            )
                         }
                     }
                 }
         }
     }
-}
-
-@Composable
-private fun EntryRow(entry: FileEntry, onClick: (LayoutCoordinates?) -> Unit) {
-    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val tint = kindTint(entry.kind)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 68.dp)
-            .onGloballyPositioned { coordinates = it }
-            .clip(RoundedCornerShape(18.dp))
-            .clickable { onClick(coordinates?.takeIf { it.isAttached }) }
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(tint.copy(alpha = 0.16f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Glyphs.of(entry.kind), contentDescription = null, tint = tint)
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(entry.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(
-                details(entry),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-        }
-    }
-}
-
-@Composable
-private fun details(entry: FileEntry): String {
-    val first = if (!entry.isFolder) {
-        Format.size(entry.size)
-    } else {
-        when (val count = entry.childCount) {
-            null -> stringResource(R.string.restricted)
-            0 -> stringResource(R.string.item_count_zero)
-            else -> pluralStringResource(R.plurals.item_count, count, count)
-        }
-    }
-    if (entry.modified <= 0L) return first
-    val date = remember(entry.modified) { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(entry.modified)) }
-    return "$first  ·  $date"
 }
 
 /** Loading rows in the final layout, replaced in place by the real ones. */

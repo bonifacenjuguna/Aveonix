@@ -34,6 +34,7 @@ tasks.register("projectChecks") {
         val allowed = setOf(
             "android.permission.MANAGE_EXTERNAL_STORAGE",
             "android.permission.READ_EXTERNAL_STORAGE",
+            "android.permission.WRITE_EXTERNAL_STORAGE",
         )
         Regex("<uses-permission[^>]*?android:name=\"([^\"]+)\"")
             .findAll(read("app/src/main/AndroidManifest.xml"))
@@ -59,7 +60,12 @@ tasks.register("projectChecks") {
             }
         }
 
-        // 5. No signing keys in the project.
+        // 5. Text must never fall back to black on the black theme (seen in 0.1.0).
+        if (!read("app/src/main/kotlin/com/aveonix/app/ui/theme/Theme.kt").contains("contentColor =")) {
+            problems += "Theme.kt must provide a content colour for the whole app"
+        }
+
+        // 6. No signing keys in the project.
         root.walkTopDown()
             .onEnter { it.name !in setOf(".git", "build", ".gradle") }
             .filter { it.extension in setOf("jks", "keystore", "p12") }

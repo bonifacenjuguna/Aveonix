@@ -2,19 +2,21 @@
 
 **Manage, access and experience your files.** An Android file manager and multimedia app, built one small version at a time.
 
-Current version: 0.1.0 · App shell and browsing
+Current version: 0.2.0 · File operations
 
 ## What works today
 
-- Browse internal storage and memory cards
-- Folders unfold from the row you tap and fold back into it
-- The back gesture moves the folder sheet with your finger and can be cancelled
-- Light, black (AMOLED) and system themes
-- Floating bar that shrinks while you scroll, and a tilting side drawer
-- First launch, permission, empty, loading and error states
-- Open any file with another app on the phone
+- Browse internal storage and memory cards; folders unfold from the row you tap
+- Long-press to lift and select; select all
+- Copy and move: drag the carry stack onto a folder, or open one and press Drop here
+- New folder and rename, typed in place
+- Share files to other apps
+- Delete with a held press (permanent until the trash arrives in 0.3)
+- Light, black (AMOLED) and system themes, reduce motion
 
-Not yet: copy, move, rename, delete, search and previews. See [ROADMAP.md](ROADMAP.md). Version 0.1 never changes your files.
+**Safety:** nothing is ever overwritten; taken names get a number. A move removes the original only after the copy is complete. Keep Aveonix open during long copies.
+
+Not yet: trash, undo, search and previews. See [ROADMAP.md](ROADMAP.md).
 
 ## Get it on your phone
 

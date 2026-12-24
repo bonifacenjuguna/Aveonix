@@ -9,6 +9,19 @@
 | `:app:lintDebug` | Android API misuse |
 | `:app:assembleDebug` | It compiles and packages |
 
+## Phone checklist for 0.2
+
+- [ ] All titles, names and icons are readable in black and light themes
+- [ ] Long-press lifts a row; tapping others adds them
+- [ ] Copy, then drag the stack onto a folder; the folder is outlined
+- [ ] Move, open another folder, press Drop here
+- [ ] Copy into the same folder keeps both
+- [ ] Rename selects the name without the extension; a taken name is refused
+- [ ] New folder appears where you typed it
+- [ ] Releasing the delete button early deletes nothing
+- [ ] Cancel a large copy; no partial file remains
+- [ ] Share one file, then several
+
 ## Phone checklist for 0.1
 
 - [ ] First launch explains why access is needed

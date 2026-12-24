@@ -2,6 +2,22 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow the roadmap.
 
+## [0.2.0] - 2026-12-24
+
+File operations.
+
+### Added
+- Long-press selection, select all and a selection action bar
+- Copy and move with a draggable carry stack or a Drop here button
+- New folder and rename in place
+- Share through Android, permanent delete with a held press
+- Progress pill with cancel; media apps are told about changes
+- Home place tiles with item counts, storage percentage, folder summaries
+- Tests for every file operation
+
+### Fixed
+- Titles, file names and icons were invisible on the black theme
+
 ## [0.1.0] - 2026-12-24
 
 First build: app shell and browsing. Read only; nothing on the phone is modified.

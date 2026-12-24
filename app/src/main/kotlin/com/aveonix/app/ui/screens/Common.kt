@@ -29,21 +29,30 @@ import com.aveonix.app.ui.icons.Glyphs
 val ListPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 120.dp)
 
 @Composable
-fun ScreenHeader(title: String, onMenu: () -> Unit) {
+fun ScreenHeader(title: String, onMenu: () -> Unit, subtitle: String? = null) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp),
+        Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onMenu) {
             Icon(Glyphs.Menu, contentDescription = stringResource(R.string.open_menu))
         }
-        Text(
-            title,
-            style = MaterialTheme.typography.headlineSmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 8.dp).semantics { heading() },
-        )
+        Column(Modifier.padding(start = 8.dp)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.headlineMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() },
+            )
+            if (subtitle != null) {
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 
