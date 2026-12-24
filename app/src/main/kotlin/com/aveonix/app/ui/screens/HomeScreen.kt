@@ -1,189 +1,192 @@
 package com.aveonix.app.ui.screens
 
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
-import com.aveonix.app.ui.theme.LocalReducedMotion
-import kotlinx.coroutines.delay
-import kotlin.math.cos
-import kotlin.math.sin
-import android.os.Environment
-import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import com.aveonix.app.AveonixViewModel
+import com.aveonix.app.Category
 import com.aveonix.app.R
 import com.aveonix.app.data.Volume
 import com.aveonix.app.ui.icons.Glyphs
+import com.aveonix.app.ui.theme.LocalReducedMotion
 import com.aveonix.app.ui.theme.Motion
 import com.aveonix.app.ui.theme.kindTint
-import com.aveonix.core.FileKind
 import com.aveonix.core.Format
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.io.File
-import kotlin.math.roundToInt
+import kotlin.math.*
+import kotlinx.coroutines.launch
 
-private data class Place(val title: Int, val directory: String, val kind: FileKind)
+private const val TURN = 6.2831855f
 
-private val places = listOf(
-    Place(R.string.place_downloads, Environment.DIRECTORY_DOWNLOADS, FileKind.ARCHIVE),
-    Place(R.string.place_camera, Environment.DIRECTORY_DCIM, FileKind.IMAGE),
-    Place(R.string.place_pictures, Environment.DIRECTORY_PICTURES, FileKind.IMAGE),
-    Place(R.string.place_documents, Environment.DIRECTORY_DOCUMENTS, FileKind.DOCUMENT),
-    Place(R.string.place_music, Environment.DIRECTORY_MUSIC, FileKind.AUDIO),
-    Place(R.string.place_movies, Environment.DIRECTORY_MOVIES, FileKind.VIDEO),
-)
+/** A slow endless phase from 0 to a full turn, or still when motion is reduced. */
+@Composable
+private fun phase(millis: Int): State<Float> =
+    if (LocalReducedMotion.current) {
+        remember { mutableFloatStateOf(0f) }
+    } else {
+        rememberInfiniteTransition(label = "phase").animateFloat(
+            0f, TURN, infiniteRepeatable(tween(millis, easing = LinearEasing)), label = "turn",
+        )
+    }
 
-/** Recent media and favorites join Home in 0.5. */
 @Composable
 fun HomeScreen(model: AveonixViewModel, onMenu: () -> Unit) {
-    val internal = model.volumes.firstOrNull { !it.removable }
-    // Item counts are read off the main thread and again after every change.
-    val counts by produceState(emptyMap<String, Int>(), internal?.path, model.revision) {
-        val root = internal?.path ?: return@produceState
-        value = withContext(Dispatchers.IO) {
-            places.mapNotNull { place ->
-                val folder = File(root, place.directory)
-                folder.list()?.let { names -> place.directory to names.count { !it.startsWith('.') } }
-            }.toMap()
-        }
-    }
-    val available = places.filter { it.directory in counts }
-
+    LaunchedEffect(model.volumes, model.revision) { model.countCategories() }
+    val float = phase(7000)
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         ScreenHeader(stringResource(R.string.home_title), onMenu)
-        LazyColumn(contentPadding = ListPadding, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(contentPadding = ListPadding, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             items(model.volumes, key = { it.path }) { volume ->
-                VolumeSheet(volume) { model.browse(volume.path) }
+                MindOrb(volume) { model.browse(volume.path) }
             }
-            if (available.isNotEmpty()) {
-                item {
-                    Text(
-                        stringResource(R.string.home_places),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(start = 8.dp, top = 12.dp),
-                    )
-                }
-            }
-            items(available, key = { it.directory }) { place ->
-                PlaceRow(place, counts.getValue(place.directory), available.indexOf(place)) {
-                    internal?.let { model.browse(it.path, File(it.path, place.directory).absolutePath) }
+            items(Category.entries.chunked(3), key = { it.first().name }) { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEach { category ->
+                        Levitator(category, model.counts[category], float, Modifier.weight(1f)) {
+                            model.openCategory(category)
+                        }
+                    }
                 }
             }
         }
     }
 }
 
+/** Zero gravity: it hovers, casts its shadow upward, leans to your finger and folds into itself. */
 @Composable
-private fun PlaceRow(place: Place, count: Int, index: Int, onClick: () -> Unit) {
+private fun Levitator(category: Category, count: Int?, float: State<Float>, modifier: Modifier, onOpen: () -> Unit) {
     val reduced = LocalReducedMotion.current
-    val enter = remember { Animatable(if (reduced) 1f else 0f) }
-    LaunchedEffect(Unit) {
-        delay(index * 60L)
-        enter.animateTo(1f, Motion.playful())
+    val tint = kindTint(category.kind)
+    val warp = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    var touch by remember { mutableStateOf(Offset.Zero) }
+    val leanX by animateFloatAsState(touch.x, Motion.playful(), label = "x")
+    val leanY by animateFloatAsState(touch.y, Motion.playful(), label = "y")
+    val offset = category.ordinal * 1.7f
+    fun open() {
+        scope.launch {
+            if (!reduced) warp.animateTo(1f, tween(420, easing = FastOutLinearInEasing))
+            onOpen()
+            warp.animateTo(0f, Motion.playful())
+        }
     }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                translationX = (1f - enter.value) * size.width * 0.4f
-                alpha = enter.value.coerceIn(0f, 1f)
-            }
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Glyphs.of(place.kind), null, tint = kindTint(place.kind), modifier = Modifier.size(24.dp))
-        Spacer(Modifier.width(16.dp))
-        Text(stringResource(place.title), Modifier.weight(1f))
-        Text("$count", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val name = stringResource(category.title)
+    Box(modifier.height(124.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val lift = sin(float.value + offset)
+            val w = size.width * (0.55f + 0.15f * lift)
+            drawOval(
+                Brush.radialGradient(listOf(tint.copy(alpha = 0.5f), Color.Transparent), Offset(size.width / 2, 8.dp.toPx()), w / 2),
+                Offset((size.width - w) / 2, 2.dp.toPx()),
+                androidx.compose.ui.geometry.Size(w, 12.dp.toPx()),
+            )
+        }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .height(100.dp)
+                .graphicsLayer {
+                    val wave = float.value + offset
+                    translationY = sin(wave) * 7.dp.toPx()
+                    rotationZ = cos(wave) * 2.5f
+                    rotationX = -leanY * 25f + sin(wave) * 6f
+                    rotationY = leanX * 25f + warp.value * 360f
+                    scaleX = 1f - warp.value * 0.9f
+                    scaleY = scaleX
+                    cameraDistance = 10f * density
+                }
+                .clip(RoundedCornerShape(22.dp))
+                .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.34f), tint.copy(alpha = 0.08f))))
+                .border(1.dp, Brush.sweepGradient(listOf(tint, Color.Transparent, tint)), RoundedCornerShape(22.dp))
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onPress = {
+                            touch = Offset(it.x / size.width - 0.5f, it.y / size.height - 0.5f)
+                            tryAwaitRelease()
+                            touch = Offset.Zero
+                        },
+                        onTap = { open() },
+                    )
+                }
+                .semantics(mergeDescendants = true) { onClick { open(); true } }
+                .padding(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(Glyphs.of(category.kind), null, tint = tint, modifier = Modifier.size(28.dp))
+            Text(name, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+            Text(count?.toString() ?: "", style = MaterialTheme.typography.labelSmall)
+        }
     }
 }
 
+/** A rotating sphere of points; the lit share is the used share. Comets orbit it in 3D. */
 @Composable
-private fun VolumeSheet(volume: Volume, onClick: () -> Unit) {
+private fun MindOrb(volume: Volume, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val reduced = LocalReducedMotion.current
     val fill = remember(volume.path) { Animatable(0f) }
     LaunchedEffect(volume.usedFraction) { fill.animateTo(volume.usedFraction, Motion.smooth()) }
-    // One slow turn every 18 seconds.
-    val turn = if (reduced) 0f else rememberInfiniteTransition(label = "orb").animateFloat(
-        0f, 6.2832f, infiniteRepeatable(tween(18000, easing = LinearEasing)), label = "turn",
-    ).value
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Canvas(Modifier.size(132.dp)) {
-            val r = size.minDimension * 0.4f
-            drawCircle(
-                Brush.radialGradient(listOf(colors.primary.copy(alpha = 0.35f), Color.Transparent), center, r * 1.25f),
-                r * 1.25f,
-            )
-            val ball = Path().apply { addOval(Rect(center, r)) }
-            clipPath(ball) {
-                drawCircle(colors.surfaceContainerHigh, r)
-                // Drifting clouds of colour; they sit higher as storage fills.
-                listOf(colors.primary, colors.tertiary, colors.primary).forEachIndexed { i, color ->
-                    val at = center + Offset(
-                        cos(turn + i * 2.1f) * r * 0.45f,
-                        r * (1f - fill.value * 1.4f) + sin(turn * 2 + i * 2.1f) * r * 0.3f,
+    val turn = phase(26000)
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(230.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                val r = size.minDimension * 0.36f
+                val t = turn.value
+                drawCircle(Brush.radialGradient(listOf(colors.primary.copy(alpha = 0.4f), Color.Transparent), center, r * 1.35f), r * 1.35f)
+                val n = 420
+                for (i in 0 until n) {
+                    val y = 1f - 2f * (i + 0.5f) / n
+                    val ring = sqrt(1f - y * y)
+                    val a = i * 2.39996f + t
+                    // A ripple runs over the surface, like something thinking.
+                    val swell = 1f + 0.07f * sin(y * 7f + t * 6f)
+                    val z = sin(a) * ring
+                    val depth = (z + 1f) / 2f
+                    val lit = (1f - y) / 2f >= 1f - fill.value
+                    drawCircle(
+                        if (lit) colors.primary else colors.onSurfaceVariant,
+                        (0.8f + 1.8f * depth).dp.toPx(),
+                        center + Offset(cos(a) * ring, -y) * (r * swell),
+                        (0.15f + 0.85f * depth) * if (lit) 1f else 0.5f,
                     )
-                    drawCircle(Brush.radialGradient(listOf(color, Color.Transparent), at, r * 1.2f), r * 1.2f, at)
                 }
-                val shine = center - Offset(r * 0.35f, r * 0.4f)
-                drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.55f), Color.Transparent), shine, r * 0.6f), r * 0.6f, shine)
+                listOf(colors.primary, colors.tertiary, colors.onSurface).forEachIndexed { k, color ->
+                    val tilt = k * 2.1f + 0.5f
+                    for (j in 0..24) {
+                        val a = t * (k + 2) + k * 2f - j * 0.07f
+                        val x = cos(a) * r * 1.3f
+                        val flat = sin(a) * r * 0.45f
+                        val at = center + Offset(x * cos(tilt) - flat * sin(tilt), x * sin(tilt) + flat * cos(tilt))
+                        drawCircle(color, (3.2f - j * 0.11f).dp.toPx(), at, 1f - j / 25f)
+                    }
+                }
+            }
+            Surface(shape = RoundedCornerShape(50), color = colors.surface.copy(alpha = 0.82f)) {
+                Text(
+                    stringResource(R.string.storage_used, (fill.value * 100).roundToInt()),
+                    Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                    style = MaterialTheme.typography.titleLarge,
+                )
             }
         }
-        Spacer(Modifier.width(16.dp))
-        Column {
-            Text(stringResource(R.string.storage_used, (fill.value * 100).roundToInt()), style = MaterialTheme.typography.headlineMedium)
-            Text(stringResource(R.string.storage_free, Format.size(volume.free), Format.size(volume.total)), style = MaterialTheme.typography.bodySmall)
-            Text(
-                stringResource(if (volume.removable) R.string.storage_removable else R.string.storage_internal),
-                color = colors.primary,
-            )
-        }
+        Text(stringResource(if (volume.removable) R.string.storage_removable else R.string.storage_internal), color = colors.primary)
+        Text(stringResource(R.string.storage_free, Format.size(volume.free), Format.size(volume.total)), style = MaterialTheme.typography.bodySmall)
     }
 }

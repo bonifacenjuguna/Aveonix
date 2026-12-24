@@ -154,6 +154,11 @@ fun BrowseScreen(model: AveonixViewModel, backEnabled: Boolean, onMenu: () -> Un
                 Breadcrumbs(model, stack)
                 FindBar(model)
             }
+            if (model.selection.size > 1) {
+                androidx.compose.material3.TextButton({ model.renaming = model.selection.sorted() }) {
+                    androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.batch_rename))
+                }
+            }
             model.selection.singleOrNull()?.let { path ->
                 androidx.compose.material3.TextButton({ model.details = path }) {
                     androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.details))

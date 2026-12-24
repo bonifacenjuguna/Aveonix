@@ -162,4 +162,9 @@
     <string name="unfavorite">Remove favorite</string>
     <string name="nothing_yet">Nothing here yet.</string>
     <string name="show_hidden">Show hidden files</string>
+    <string name="others">Others</string>
+    <string name="batch_rename">Rename all</string>
+    <string name="base_name">New base name</string>
+    <string name="renamed_all">Renamed</string>
+    <string name="renamed_some">Some names were taken and left unchanged</string>
 </resources>

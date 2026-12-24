@@ -30,6 +30,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import com.aveonix.core.Arrange
+import com.aveonix.core.BatchRename
+import com.aveonix.core.FileKinds
 import com.aveonix.core.SortBy
 import com.aveonix.core.FileEntry
 import com.aveonix.core.FileKind
@@ -56,6 +58,15 @@ data class Busy(val kind: OpKind, val fraction: Float)
 sealed interface Notice {
     data class Text(val message: Int) : Notice
     data class Finished(val kind: OpKind, val report: OpReport, val undo: (() -> Unit)? = null) : Notice
+}
+
+enum class Category(val title: Int, val kind: FileKind) {
+    IMAGES(R.string.only_images, FileKind.IMAGE),
+    VIDEOS(R.string.only_videos, FileKind.VIDEO),
+    AUDIO(R.string.only_audio, FileKind.AUDIO),
+    DOCUMENTS(R.string.only_docs, FileKind.DOCUMENT),
+    DOWNLOADS(R.string.place_downloads, FileKind.ARCHIVE),
+    OTHERS(R.string.others, FileKind.OTHER),
 }
 
 class AveonixViewModel(
@@ -205,6 +216,61 @@ class AveonixViewModel(
                     .toList()
             }
             collection = R.string.recent to list
+        }
+    }
+
+    var counts by mutableStateOf(emptyMap<Category, Int>())
+        private set
+
+    private fun files() = volumes.asSequence()
+        .flatMap { v -> File(v.path).walkTopDown().onEnter { !it.name.startsWith('.') && it.name != "Android" } }
+        .filter { it.isFile && !it.name.startsWith('.') }
+
+    private fun matches(file: File, category: Category): Boolean {
+        val kind = FileKinds.of(file.name)
+        return when (category) {
+            Category.DOWNLOADS -> file.path.contains("/Download/")
+            Category.OTHERS -> kind == FileKind.ARCHIVE || kind == FileKind.APP || kind == FileKind.OTHER
+            else -> kind == category.kind
+        }
+    }
+
+    suspend fun countCategories() {
+        counts = withContext(Dispatchers.IO) {
+            val tally = Category.entries.associateWith { 0 }.toMutableMap()
+            files().forEach { f ->
+                Category.entries.forEach { if (matches(f, it)) tally[it] = tally.getValue(it) + 1 }
+            }
+            tally
+        }
+    }
+
+    fun openCategory(category: Category) {
+        viewModelScope.launch {
+            val list = withContext(Dispatchers.IO) {
+                files().filter { matches(it, category) }.map { it to it.lastModified() }
+                    .sortedByDescending { it.second }.take(500).map { entry(it.first) }.toList()
+            }
+            collection = category.title to list
+        }
+    }
+
+    var renaming by mutableStateOf<List<String>?>(null)
+
+    fun batchRename(base: String) {
+        val paths = renaming ?: return
+        if (FileNames.problem(base.trim()) != null) return show(R.string.problem_failed)
+        renaming = null
+        clearSelection()
+        viewModelScope.launch {
+            val reports = withContext(Dispatchers.IO) {
+                val names = BatchRename.names(paths.map { File(it).name }, base)
+                paths.zip(names).map { (path, name) -> FileOps.rename(File(path), name) }
+            }
+            // A taken name is left alone, never overwritten.
+            val failed = reports.count { it.problem != null }
+            show(if (failed == 0) R.string.renamed_all else R.string.renamed_some)
+            changed(OpReport(touched = reports.flatMap { it.touched }))
         }
     }
 

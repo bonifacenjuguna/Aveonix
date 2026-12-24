@@ -55,7 +55,7 @@ fun DrawerContent(
         fun follow(): Modifier {
             val index = order++
             return Modifier.graphicsLayer {
-                val local = ((progress() - index * 0.06f) / 0.55f).coerceIn(0f, 1f)
+                val local = ((progress() - index * 0.035f) / 0.55f).coerceIn(0f, 1f)
                 alpha = local
                 translationX = -48.dp.toPx() * (1f - local)
             }

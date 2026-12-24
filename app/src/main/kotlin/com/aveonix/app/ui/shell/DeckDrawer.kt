@@ -60,27 +60,6 @@ fun DeckDrawer(
             Box(Modifier.width(drawerWidth).fillMaxHeight()) { drawer { progress.value } }
         }
 
-        if (visible && !reduced) {
-            // Two more sheets fan out behind the screen, so it reads as a deck.
-            val tint = MaterialTheme.colorScheme.primary
-            listOf(2, 1).forEach { depth ->
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            val p = progress.value.coerceIn(0f, 1f)
-                            translationX = (widthPx - depth * 18.dp.toPx()) * p
-                            scaleX = 1f - (0.14f + depth * 0.06f) * p
-                            scaleY = scaleX
-                            rotationY = -12f * p
-                            transformOrigin = TransformOrigin(0f, 0.5f)
-                            cameraDistance = 14f * density
-                        }
-                        .background(tint.copy(alpha = 0.3f / depth), RoundedCornerShape(28.dp)),
-                )
-            }
-        }
-
         Box(
             Modifier
                 .fillMaxSize()

@@ -63,6 +63,24 @@ fun QuickAccess(model: AveonixViewModel) {
             Preview(model)
         }
     }
+    model.renaming?.let { paths ->
+        var base by remember { mutableStateOf("") }
+        val names = com.aveonix.core.BatchRename.names(paths.map { File(it).name }, base)
+        AlertDialog(
+            onDismissRequest = { model.renaming = null },
+            title = { Text(stringResource(R.string.batch_rename)) },
+            text = {
+                Column {
+                    OutlinedTextField(base, { base = it }, singleLine = true, label = { Text(stringResource(R.string.base_name)) })
+                    paths.zip(names).take(4).forEach { (old, new) -> Text("${File(old).name} → $new", maxLines = 1) }
+                }
+            },
+            confirmButton = {
+                TextButton({ model.batchRename(base) }, enabled = base.isNotBlank()) { Text(stringResource(R.string.batch_rename)) }
+            },
+            dismissButton = { TextButton({ model.renaming = null }) { Text(stringResource(R.string.close)) } },
+        )
+    }
     model.details?.let { path ->
         val file = File(path)
         AlertDialog(

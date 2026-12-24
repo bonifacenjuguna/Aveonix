@@ -2,6 +2,10 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow the roadmap.
 
+## [0.6.0]
+
+- Batch rename with preview. Particle orb, floating category cards, drawer fix.
+
 ## [0.5.0]
 
 - Favorites, recent files, hidden file toggle, details. Swipe-away messages, storage orb, layered drawer.
