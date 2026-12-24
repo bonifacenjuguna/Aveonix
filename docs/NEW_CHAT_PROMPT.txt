@@ -1,6 +1,6 @@
 AVEONIX - NEW CHAT PROMPT
 Paste this whole file into a new chat and attach the latest project zip.
-Current version: 0.2.0
+Current version: 0.3.0
 Updated: 2026-12-24
 
 ------------------------------------------------------------

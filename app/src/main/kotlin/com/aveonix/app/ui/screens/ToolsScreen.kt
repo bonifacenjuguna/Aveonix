@@ -22,7 +22,6 @@ import androidx.compose.ui.unit.dp
 import com.aveonix.app.R
 
 private val ahead = listOf(
-    "0.3" to R.string.tool_trash,
     "0.4" to R.string.tool_search,
     "1.1" to R.string.tool_media,
     "2.1" to R.string.tool_care,

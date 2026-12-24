@@ -1,6 +1,6 @@
 # Aveonix Roadmap
 
-Current version: 0.2.0
+Current version: 0.3.0
 
 `[x]` built  ·  `[ ]` not started. A version is **confirmed** only after CI is green and the phone checklist in [docs/QUALITY.md](docs/QUALITY.md) passes.
 

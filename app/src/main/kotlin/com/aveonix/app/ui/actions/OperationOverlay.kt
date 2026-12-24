@@ -28,6 +28,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -48,21 +51,27 @@ fun OperationOverlay(model: AveonixViewModel, raised: Boolean) {
     val message = notice?.let { noticeText(it) }
     // Hand the text to local state first: clearing the notice must not cancel the snackbar.
     var pending by remember { mutableStateOf<String?>(null) }
+    var undo by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val undoLabel = stringResource(R.string.undo)
     LaunchedEffect(notice) {
         if (message != null) {
+            undo = (notice as? Notice.Finished)?.undo
             pending = message
             model.noticeShown()
         }
     }
     LaunchedEffect(pending) {
         pending?.let {
-            snackbar.showSnackbar(it)
+            val result = snackbar.showSnackbar(
+                it, actionLabel = if (undo != null) undoLabel else null, duration = SnackbarDuration.Long,
+            )
+            if (result == SnackbarResult.ActionPerformed) undo?.invoke()
             pending = null
         }
     }
     Box(Modifier.fillMaxSize()) {
         model.busy?.let { busy ->
-            BusyPill(busy, model::cancelOperation, Modifier.align(Alignment.TopCenter))
+            BusyPill(busy, model.paused, model::togglePause, model::cancelOperation, Modifier.align(Alignment.TopCenter))
         }
         SnackbarHost(
             snackbar,
@@ -71,12 +80,15 @@ fun OperationOverlay(model: AveonixViewModel, raised: Boolean) {
                 .navigationBarsPadding()
                 .padding(bottom = if (raised) 180.dp else 100.dp),
         )
+        EmberBurst(model.burst)
         DeleteSheet(model)
+        TrashScreen(model)
+        ClashDialog(model)
     }
 }
 
 @Composable
-private fun BusyPill(busy: Busy, onCancel: () -> Unit, modifier: Modifier) {
+private fun BusyPill(busy: Busy, paused: Boolean, onPause: () -> Unit, onCancel: () -> Unit, modifier: Modifier) {
     val view = LocalView.current
     DisposableEffect(Unit) {
         view.keepScreenOn = true
@@ -89,7 +101,7 @@ private fun BusyPill(busy: Busy, onCancel: () -> Unit, modifier: Modifier) {
         shadowElevation = 12.dp,
     ) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            CircularProgressIndicator(progress = { busy.fraction }, modifier = Modifier.size(28.dp))
+            LiquidOrb(busy.fraction, paused)
             Spacer(Modifier.width(12.dp))
             Column {
                 val title = when (busy.kind) {
@@ -99,6 +111,9 @@ private fun BusyPill(busy: Busy, onCancel: () -> Unit, modifier: Modifier) {
                 }
                 Text(stringResource(title), style = MaterialTheme.typography.labelLarge)
                 Text(stringResource(R.string.keep_open), style = MaterialTheme.typography.bodySmall)
+            }
+            if (busy.kind != OpKind.DELETE) TextButton(onPause) {
+                Text(stringResource(if (paused) R.string.resume else R.string.pause))
             }
             IconButton(onClick = onCancel) {
                 Icon(Glyphs.Close, contentDescription = stringResource(R.string.action_cancel))

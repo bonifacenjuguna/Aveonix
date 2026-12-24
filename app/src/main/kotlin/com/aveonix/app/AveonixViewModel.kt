@@ -23,6 +23,8 @@ import com.aveonix.core.OpProblem
 import com.aveonix.core.OpReport
 import com.aveonix.core.FolderResult
 import com.aveonix.core.FolderStack
+import com.aveonix.core.Trash
+import com.aveonix.core.Trashed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -47,7 +49,7 @@ data class Busy(val kind: OpKind, val fraction: Float)
 
 sealed interface Notice {
     data class Text(val message: Int) : Notice
-    data class Finished(val kind: OpKind, val report: OpReport) : Notice
+    data class Finished(val kind: OpKind, val report: OpReport, val undo: (() -> Unit)? = null) : Notice
 }
 
 class AveonixViewModel(
@@ -143,13 +145,86 @@ class AveonixViewModel(
         clearSelection()
     }
 
+    var paused by mutableStateOf(false)
+        private set
+    private val pauseFlag = AtomicBoolean(false)
+    fun togglePause() {
+        paused = !paused
+        pauseFlag.set(paused)
+    }
+
+    /** Destination waiting for a name-clash answer. */
+    var clash by mutableStateOf<String?>(null)
+        private set
+    fun dismissClash() { clash = null }
+
+    var burst by mutableStateOf(0)
+        private set
+    var trash by mutableStateOf<List<Trashed>?>(null)
+        private set
+
+    private fun allTrash() = volumes.flatMap { Trash.list(File(it.path)) }
+    fun openTrash() {
+        viewModelScope.launch { trash = withContext(Dispatchers.IO) { allTrash() } }
+    }
+    fun closeTrash() { trash = null }
+
+    fun restore(entries: List<Trashed>) {
+        if (busy != null) return
+        viewModelScope.launch {
+            val back = withContext(Dispatchers.IO) { entries.mapNotNull { Trash.restore(it) } }
+            notice = Notice.Text(if (back.size == entries.size) R.string.restored else R.string.problem_failed)
+            changed(OpReport(touched = back.flatMap { f -> f.walkTopDown().filter { it.isFile }.map { it.path }.toList() }))
+            if (trash != null) openTrash()
+        }
+    }
+
+    fun purge(entries: List<Trashed>) {
+        if (busy != null) return
+        perform(OpKind.DELETE) { cancelled, progress ->
+            FileOps.delete(entries.map { it.box }, cancelled) { i, n -> progress(i / n.toFloat()) }
+        }
+    }
+
+    private fun undoMove(pairs: List<Pair<String, String>>) {
+        perform(OpKind.MOVE, undoable = false) { cancelled, _ ->
+            var done = 0
+            var failed = 0
+            val touched = mutableListOf<String>()
+            for ((old, new) in pairs) {
+                val from = File(new)
+                val to = File(old)
+                if (!to.exists() && from.renameTo(to)) {
+                    done++
+                    touched += listOf(old, new)
+                } else {
+                    val r = FileOps.transfer(listOf(from), to.parentFile!!, true, cancelled)
+                    done += r.done
+                    failed += r.failed
+                    touched += r.touched
+                }
+            }
+            OpReport(done = done, failed = failed, touched = touched)
+        }
+    }
+
     fun cancelCarry() {
         carry = null
     }
 
-    fun drop(destination: String) {
-        val held = carry ?: return
+    fun drop(destination: String, skipClashes: Boolean? = null) {
+        var held = carry ?: return
         if (busy != null) return
+        val clashing = held.paths.filter {
+            val source = File(it)
+            source.parent != destination && File(destination, source.name).exists()
+        }
+        if (clashing.isNotEmpty() && skipClashes == null) {
+            clash = destination
+            return
+        }
+        clash = null
+        if (skipClashes == true) held = held.copy(paths = held.paths - clashing.toSet())
         carry = null
         editing = null
         val kind = if (held.move) OpKind.MOVE else OpKind.COPY
@@ -179,10 +254,26 @@ class AveonixViewModel(
     fun delete() {
         if (busy != null || !confirmingDelete) return
         val targets = selection.map(::File)
+        val roots = volumes.map { it.path }
         clearSelection()
-        perform(OpKind.DELETE) { cancelled, progress ->
-            FileOps.delete(targets, cancelled) { finished, total -> progress(finished / total.toFloat()) }
+        val binned = mutableListOf<Trashed>()
+        perform(OpKind.DELETE, undo = { restore(binned.toList()) }) { cancelled, progress ->
+            val touched = mutableListOf<String>()
+            var failed = 0
+            for ((i, target) in targets.withIndex()) {
+                if (cancelled()) break
+                val files = target.walkTopDown().filter { it.isFile }.map { it.path }.toList()
+                val root = roots.firstOrNull { target.path.startsWith(it + "/") }
+                val entry = root?.let { Trash.put(target, File(it)) }
+                if (entry == null) failed++ else {
+                    binned += entry
+                    touched += files
+                }
+                progress((i + 1f) / targets.size)
+            }
+            OpReport(done = binned.size, failed = failed, touched = touched, cancelled = cancelled())
         }
+        burst++
     }
 
     fun cancelOperation() = cancelFlag.set(true)
@@ -254,24 +345,34 @@ class AveonixViewModel(
     private fun perform(
         kind: OpKind,
         onDone: (OpReport) -> Unit = {},
+        undo: (() -> Unit)? = null,
+        undoable: Boolean = true,
         work: (isCancelled: () -> Boolean, progress: (Float) -> Unit) -> OpReport,
     ) {
         val flag = AtomicBoolean(false)
         cancelFlag = flag
+        paused = false
+        pauseFlag.set(false)
         busy = Busy(kind, 0f)
         // Not tied to the screen: a started copy finishes even if the activity closes.
         viewModelScope.launch {
             val report = withContext(Dispatchers.IO) {
                 try {
-                    work({ flag.get() }, { fraction -> busy = Busy(kind, fraction) })
+                    work({
+                        // The copy loop asks often, so waiting here pauses it.
+                        while (pauseFlag.get() && !flag.get()) Thread.sleep(80)
+                        flag.get()
+                    }, { fraction -> busy = Busy(kind, fraction) })
                 } catch (_: SecurityException) {
                     OpReport(failed = 1, problem = OpProblem.FAILED)
                 }
             }
             busy = null
             onDone(report)
-            notice = Notice.Finished(kind, report)
+            val back = undo ?: report.moved.takeIf { undoable && it.isNotEmpty() }?.let { { undoMove(it) } }
+            notice = Notice.Finished(kind, report, back.takeIf { report.done > 0 })
             changed(report)
+            if (trash != null) openTrash()
         }
     }
 

@@ -2,6 +2,10 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow the roadmap.
 
+## [0.3.0]
+
+- Trash with restore, undo for delete and move, pause, name-clash prompt, liquid progress and ember burst.
+
 ## [0.2.0] - 2026-12-24
 
 File operations.

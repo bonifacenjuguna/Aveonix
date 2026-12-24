@@ -73,7 +73,7 @@ fun DrawerContent(
         }
         Spacer(Modifier.height(8.dp))
         DrawerRow(Glyphs.Star, stringResource(R.string.drawer_favorites), follow(), stringResource(R.string.soon_in, "0.5"))
-        DrawerRow(Glyphs.Trash, stringResource(R.string.drawer_trash), follow(), stringResource(R.string.soon_in, "0.3"))
+        DrawerRow(Glyphs.Trash, stringResource(R.string.drawer_trash), follow(), onClick = { model.openTrash() })
 
         SectionLabel(R.string.drawer_theme, follow())
         Row(follow().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -86,7 +86,7 @@ fun DrawerContent(
                 FilterChip(
                     selected = model.themeMode == mode,
                     onClick = { model.chooseTheme(mode) },
-                    label = { Text(stringResource(label)) },
+                    label = { Text(stringResource(label), maxLines = 1, softWrap = false) },
                 )
             }
         }

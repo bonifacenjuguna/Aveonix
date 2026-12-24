@@ -46,7 +46,6 @@
 
     <string name="tools_title">The Deck ahead</string>
     <string name="tools_body">Tools appear here as each version lands. Nothing below works yet.</string>
-    <string name="tool_trash">Trash, undo and safe transfers</string>
     <string name="tool_search">Search, sort and thumbnails</string>
     <string name="tool_media">Audio and video players</string>
     <string name="tool_care">Storage care and duplicates</string>
@@ -91,7 +90,7 @@
         <item quantity="one">Delete %d item forever?</item>
         <item quantity="other">Delete %d items forever?</item>
     </plurals>
-    <string name="delete_body">There is no trash yet (it arrives in 0.3). This cannot be undone.</string>
+    <string name="delete_body">They go to Trash, where you can restore them.</string>
     <string name="delete_hold">Hold to delete</string>
     <string name="and_more">and %d more</string>
     <string name="busy_copy">Copying</string>
@@ -107,8 +106,8 @@
         <item quantity="other">Moved %d items</item>
     </plurals>
     <plurals name="done_delete">
-        <item quantity="one">Deleted %d item</item>
-        <item quantity="other">Deleted %d items</item>
+        <item quantity="one">Removed %d item</item>
+        <item quantity="other">Removed %d items</item>
     </plurals>
     <string name="done_kept_both">%1$s. Names were taken, so both were kept.</string>
     <string name="done_some_failed">%1$s. %2$d could not be finished: %3$s</string>
@@ -134,4 +133,17 @@
         <item quantity="one">%d file</item>
         <item quantity="other">%d files</item>
     </plurals>
+    <string name="undo">Undo</string>
+    <string name="restored">Restored</string>
+    <string name="pause">Pause</string>
+    <string name="resume">Resume</string>
+    <string name="clash_title">Some names already exist here</string>
+    <string name="clash_body">Keep both adds a number to the new copy. Skip leaves those items where they are.</string>
+    <string name="keep_both">Keep both</string>
+    <string name="skip">Skip</string>
+    <string name="trash_empty">Trash is empty.</string>
+    <string name="restore">Restore</string>
+    <string name="close">Close</string>
+    <string name="empty_trash">Empty trash</string>
+    <string name="empty_confirm">Tap again to delete forever</string>
 </resources>

@@ -20,6 +20,8 @@ data class OpReport(
     val problem: OpProblem? = null,
     /** File paths created or removed, so other apps can be told. */
     val touched: List<String> = emptyList(),
+    /** Old and new path of each moved item, for undo. */
+    val moved: List<Pair<String, String>> = emptyList(),
 )
 
 /**
@@ -97,9 +99,10 @@ object FileOps {
         var renamed = 0
         var problem: OpProblem? = null
         val touched = mutableListOf<String>()
+        val moved = mutableListOf<Pair<String, String>>()
 
         fun report(cancelled: Boolean = false) =
-            OpReport(done, failed, skipped, renamed, cancelled, problem, touched)
+            OpReport(done, failed, skipped, renamed, cancelled, problem, touched, moved)
 
         fun fail(reason: OpProblem) {
             failed++
@@ -132,6 +135,7 @@ object FileOps {
                     touched += filesUnder(target)
                     copied += size
                     done++
+                    moved += source.path to target.path
                     if (newName) renamed++
                     onProgress(copied, total)
                     continue
@@ -169,6 +173,7 @@ object FileOps {
                 fail(OpProblem.FAILED) // The copy is complete; part of the source remains.
             } else {
                 done++
+                if (move) moved += source.path to target.path
             }
         }
         return report()

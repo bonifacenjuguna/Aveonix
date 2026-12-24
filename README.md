@@ -2,7 +2,7 @@
 
 **Manage, access and experience your files.** An Android file manager and multimedia app, built one small version at a time.
 
-Current version: 0.2.0 · File operations
+Current version: 0.3.0 · File operations
 
 ## What works today
 
