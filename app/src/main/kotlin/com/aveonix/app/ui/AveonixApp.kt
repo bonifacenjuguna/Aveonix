@@ -80,7 +80,7 @@ fun AveonixApp(playIntro: Boolean, model: AveonixViewModel = viewModel()) {
     }
 
     CompositionLocalProvider(LocalReducedMotion provides (model.reduceMotion || systemAnimationsOff)) {
-        AveonixTheme(dark) {
+        AveonixTheme(dark, model.accent) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                 var intro by rememberSaveable { mutableStateOf(playIntro) }
                 var wasDenied by rememberSaveable { mutableStateOf(false) }

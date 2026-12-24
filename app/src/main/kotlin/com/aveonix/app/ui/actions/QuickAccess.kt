@@ -1,5 +1,7 @@
 package com.aveonix.app.ui.actions
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.text.format.DateFormat
 import android.text.format.Formatter
 import androidx.compose.foundation.clickable
@@ -61,6 +63,27 @@ fun QuickAccess(model: AveonixViewModel) {
                 }
             }
             Preview(model)
+        }
+    }
+    model.reading?.let { path ->
+        val text by produceState("", path) {
+            value = withContext(Dispatchers.IO) {
+                // Only the first part, so a huge log cannot exhaust memory.
+                runCatching {
+                    File(path).reader().use { r ->
+                        val buffer = CharArray(60_000)
+                        String(buffer, 0, r.read(buffer).coerceAtLeast(0))
+                    }
+                }.getOrDefault("")
+            }
+        }
+        Dialog({ model.reading = null }, DialogProperties(usePlatformDefaultWidth = false)) {
+            Surface(Modifier.fillMaxSize()) {
+                Column(Modifier.safeDrawingPadding().padding(12.dp)) {
+                    TextButton({ model.reading = null }) { Text(stringResource(R.string.close)) }
+                    LazyColumn { items(text.lines()) { Text(it, style = MaterialTheme.typography.bodySmall) } }
+                }
+            }
         }
     }
     model.renaming?.let { paths ->

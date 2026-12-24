@@ -167,4 +167,5 @@
     <string name="base_name">New base name</string>
     <string name="renamed_all">Renamed</string>
     <string name="renamed_some">Some names were taken and left unchanged</string>
+    <string name="accent_number">Accent color %1$d</string>
 </resources>

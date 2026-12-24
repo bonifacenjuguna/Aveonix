@@ -127,6 +127,7 @@ fun FindBar(model: AveonixViewModel) {
 }
 
 /** Full-screen swipeable preview of images, video and audio. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Preview(model: AveonixViewModel) {
     val (items, start) = model.preview ?: return
@@ -149,7 +150,15 @@ fun Preview(model: AveonixViewModel) {
                     val entry = items[page]
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         if (entry.kind == FileKind.IMAGE) {
-                            Thumb(entry, Modifier.fillMaxSize(), 2048, ContentScale.Fit)
+                            var zoom by remember { mutableFloatStateOf(1f) }
+                            Thumb(
+                                entry,
+                                Modifier.fillMaxSize()
+                                    // Double tap zooms; swiping still changes page.
+                                    .combinedClickable(onClick = {}, onDoubleClick = { zoom = if (zoom > 1f) 1f else 2.5f })
+                                    .graphicsLayer { scaleX = zoom; scaleY = zoom },
+                                2048, ContentScale.Fit,
+                            )
                         } else if (page == pager.settledPage) {
                             if (entry.kind == FileKind.AUDIO) Thumb(entry, Modifier.size(240.dp), 512)
                             AndroidView(

@@ -274,6 +274,16 @@ class AveonixViewModel(
         }
     }
 
+    var accent by mutableStateOf(preferences.accent)
+        private set
+    fun chooseAccent(index: Int) {
+        accent = index
+        preferences.accent = index
+    }
+
+    /** The text file being previewed. */
+    var reading by mutableStateOf<String?>(null)
+
     fun toggle(path: String) {
         selection = if (path in selection) selection - path else selection + path
     }

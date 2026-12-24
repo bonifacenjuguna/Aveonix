@@ -2,6 +2,10 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow the roadmap.
 
+## [1.0.0]
+
+- Text preview, double-tap image zoom, accent colors, new drawer, round orb, cards animate on touch.
+
 ## [0.6.0]
 
 - Batch rename with preview. Particle orb, floating category cards, drawer fix.

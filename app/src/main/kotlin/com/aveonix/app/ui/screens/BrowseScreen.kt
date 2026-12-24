@@ -134,6 +134,7 @@ fun BrowseScreen(model: AveonixViewModel, backEnabled: Boolean, onMenu: () -> Un
     fun openFile(entry: FileEntry) {
         when {
             entry.kind == FileKind.APP -> model.show(R.string.apk_later)
+            entry.extension in setOf("txt", "md", "markdown", "json", "xml", "csv", "log", "kt", "java", "html") -> model.reading = entry.path
             entry.kind == FileKind.IMAGE || entry.kind == FileKind.VIDEO || entry.kind == FileKind.AUDIO -> {
                 val all = (model.listings[stack.current.path] as? FolderResult.Success)?.entries.orEmpty()
                 val media = model.shown(all).filter { it.kind == entry.kind }

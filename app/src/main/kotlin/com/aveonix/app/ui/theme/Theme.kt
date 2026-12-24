@@ -1,5 +1,6 @@
 package com.aveonix.app.ui.theme
 
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -58,8 +59,19 @@ fun isDark(mode: ThemeMode): Boolean = when (mode) {
 }
 
 @Composable
-fun AveonixTheme(dark: Boolean, content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (dark) Black else Light) {
+fun AveonixTheme(dark: Boolean, accent: Int = 0, content: @Composable () -> Unit) {
+    val base = if (dark) Black else Light
+    val scheme = if (accent == 0) base else {
+        val pair = Accents[accent.coerceIn(Accents.indices)]
+        val main = if (dark) pair.first else pair.second
+        val soft = main.copy(alpha = 0.24f).compositeOver(base.background)
+        base.copy(
+            primary = main, onPrimary = if (dark) Color.Black else Color.White,
+            primaryContainer = soft, onPrimaryContainer = base.onBackground,
+            secondaryContainer = soft, onSecondaryContainer = base.onBackground,
+        )
+    }
+    MaterialTheme(colorScheme = scheme) {
         // Without this, Text and Icon default to black, which vanishes on the black theme.
         Surface(
             modifier = Modifier.fillMaxSize(),
@@ -69,6 +81,15 @@ fun AveonixTheme(dark: Boolean, content: @Composable () -> Unit) {
         )
     }
 }
+
+/** Accent choices: the colour on black, then its darker form for light. */
+val Accents = listOf(
+    Color(0xFFFFB547) to Color(0xFF8A5300),
+    Color(0xFF5BD6FF) to Color(0xFF00658A),
+    Color(0xFFB69CFF) to Color(0xFF5B3FB5),
+    Color(0xFF5FE0A0) to Color(0xFF006C43),
+    Color(0xFFFF7FA8) to Color(0xFFA8235A),
+)
 
 /** Each file family has its own colour, so a folder can be read at a glance. */
 fun kindTint(kind: FileKind): Color = when (kind) {

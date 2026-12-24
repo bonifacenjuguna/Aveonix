@@ -22,6 +22,10 @@ class Preferences(context: Context) {
         get() = prefs.getStringSet("favorites", null).orEmpty().toSet()
         set(value) = prefs.edit { putStringSet("favorites", value) }
 
+    var accent: Int
+        get() = prefs.getInt("accent", 0)
+        set(value) = prefs.edit { putInt("accent", value) }
+
     var reduceMotion: Boolean
         get() = prefs.getBoolean("reduce_motion", false)
         set(value) = prefs.edit { putBoolean("reduce_motion", value) }

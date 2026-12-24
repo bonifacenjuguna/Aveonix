@@ -1,165 +1,146 @@
 package com.aveonix.app.ui.shell
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.aveonix.app.AveonixViewModel
 import com.aveonix.app.BuildConfig
 import com.aveonix.app.R
 import com.aveonix.app.data.ThemeMode
 import com.aveonix.app.ui.icons.Glyphs
+import com.aveonix.app.ui.theme.Accents
+import com.aveonix.app.ui.theme.LocalReducedMotion
+import com.aveonix.app.ui.theme.kindTint
+import com.aveonix.core.FileKind
+import kotlin.math.*
 
+/** A living network drifts behind glass tiles that swing in as the drawer opens. */
 @Composable
-fun DrawerContent(
-    model: AveonixViewModel,
-    progress: () -> Float,
-    onOpenVolume: (String) -> Unit,
-) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        var order = 0
-        // Items follow one another, driven by the same progress as the drawer.
-        fun follow(): Modifier {
-            val index = order++
-            return Modifier.graphicsLayer {
-                val local = ((progress() - index * 0.035f) / 0.55f).coerceIn(0f, 1f)
-                alpha = local
-                translationX = -48.dp.toPx() * (1f - local)
-            }
-        }
-
-        Text(
-            stringResource(R.string.app_name),
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = follow().padding(12.dp),
+fun DrawerContent(model: AveonixViewModel, progress: () -> Float, onOpenVolume: (String) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val time = if (LocalReducedMotion.current) {
+        remember { mutableFloatStateOf(0f) }
+    } else {
+        rememberInfiniteTransition(label = "net").animateFloat(
+            0f, 6.2831855f, infiniteRepeatable(tween(30000, easing = LinearEasing)), label = "time",
         )
-        SectionLabel(R.string.drawer_storage, follow())
-        model.volumes.forEach { volume ->
-            val name = if (volume.removable) R.string.storage_removable else R.string.storage_internal
-            DrawerRow(Glyphs.Drive, stringResource(name), follow()) { onOpenVolume(volume.path) }
+    }
+    var order = 0
+    fun swing(): Modifier {
+        val index = order++
+        return Modifier.graphicsLayer {
+            val p = ((progress() - index * 0.05f) / 0.55f).coerceIn(0f, 1f)
+            alpha = p
+            rotationY = -75f * (1f - p)
+            translationX = -40.dp.toPx() * (1f - p)
+            cameraDistance = 12f * density
         }
-        Spacer(Modifier.height(8.dp))
-        DrawerRow(Glyphs.Star, stringResource(R.string.drawer_favorites), follow(), onClick = { model.openFavorites() })
-        DrawerRow(Glyphs.of(com.aveonix.core.FileKind.DOCUMENT), stringResource(R.string.recent), follow(), onClick = { model.openRecent() })
-        DrawerRow(Glyphs.Trash, stringResource(R.string.drawer_trash), follow(), onClick = { model.openTrash() })
-
-        SectionLabel(R.string.drawer_theme, follow())
-        Row(follow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ThemeMode.entries.forEach { mode ->
-                val label = when (mode) {
-                    ThemeMode.SYSTEM -> R.string.theme_system
-                    ThemeMode.LIGHT -> R.string.theme_light
-                    ThemeMode.BLACK -> R.string.theme_black
-                }
-                FilterChip(
-                    selected = model.themeMode == mode,
-                    onClick = { model.chooseTheme(mode) },
-                    label = { Text(stringResource(label), maxLines = 1, softWrap = false) },
+    }
+    Box(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize()) {
+            val t = time.value
+            val nodes = List(34) { i ->
+                Offset(
+                    size.width * ((i * 0.618f) % 1f) + sin(t * (1 + i % 3) + i) * 22.dp.toPx(),
+                    size.height * ((i * 0.381f) % 1f) + cos(t * (1 + i % 2) + i) * 22.dp.toPx(),
                 )
             }
+            nodes.forEachIndexed { i, a ->
+                drawCircle(colors.primary.copy(alpha = 0.45f), 2.5.dp.toPx(), a)
+                for (j in i + 1 until nodes.size) {
+                    val near = 1f - (a - nodes[j]).getDistance() / 110.dp.toPx()
+                    if (near > 0f) drawLine(colors.primary.copy(alpha = 0.3f * near), a, nodes[j], 1.dp.toPx())
+                }
+            }
         }
-        Row(
-            follow()
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .toggleable(model.reduceMotion, role = Role.Switch) { model.chooseReduceMotion(it) }
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.drawer_reduce_motion), Modifier.weight(1f))
-            Switch(checked = model.reduceMotion, onCheckedChange = null)
+            Text(stringResource(R.string.app_name), swing(), style = MaterialTheme.typography.displaySmall, color = colors.primary)
+            model.volumes.forEach { volume ->
+                val name = if (volume.removable) R.string.storage_removable else R.string.storage_internal
+                Column(swing().glass().clickable { onOpenVolume(volume.path) }.padding(14.dp)) {
+                    Text(stringResource(name))
+                    LinearProgressIndicator(progress = { volume.usedFraction }, Modifier.fillMaxWidth().padding(top = 8.dp))
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Tile(Glyphs.Star, R.string.drawer_favorites, kindTint(FileKind.FOLDER), swing().weight(1f)) { model.openFavorites() }
+                Tile(Glyphs.of(FileKind.DOCUMENT), R.string.recent, kindTint(FileKind.DOCUMENT), swing().weight(1f)) { model.openRecent() }
+                Tile(Glyphs.Trash, R.string.drawer_trash, kindTint(FileKind.VIDEO), swing().weight(1f)) { model.openTrash() }
+            }
+            Column(swing().glass().padding(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ThemeMode.entries.forEach { mode ->
+                        val label = when (mode) {
+                            ThemeMode.SYSTEM -> R.string.theme_system
+                            ThemeMode.LIGHT -> R.string.theme_light
+                            ThemeMode.BLACK -> R.string.theme_black
+                        }
+                        FilterChip(model.themeMode == mode, { model.chooseTheme(mode) }, { Text(stringResource(label), maxLines = 1, softWrap = false) })
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Accents.forEachIndexed { i, accent ->
+                        val name = stringResource(R.string.accent_number, i + 1)
+                        Box(
+                            Modifier.size(40.dp).clip(CircleShape).clickable { model.chooseAccent(i) }
+                                .semantics { contentDescription = name }
+                                .border(2.dp, if (model.accent == i) colors.onSurface else Color.Transparent, CircleShape)
+                                .padding(7.dp).background(accent.first, CircleShape),
+                        )
+                    }
+                }
+                Toggle(R.string.drawer_reduce_motion, model.reduceMotion) { model.chooseReduceMotion(it) }
+                Toggle(R.string.show_hidden, model.showHidden) { model.chooseShowHidden(it) }
+            }
+            Text(stringResource(R.string.version_label, BuildConfig.VERSION_NAME), swing(), style = MaterialTheme.typography.bodySmall)
         }
-        Row(
-            follow()
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .toggleable(model.showHidden, role = Role.Switch) { model.chooseShowHidden(it) }
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.show_hidden), Modifier.weight(1f))
-            Switch(checked = model.showHidden, onCheckedChange = null)
-        }
-        Text(
-            stringResource(R.string.version_label, BuildConfig.VERSION_NAME),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = follow().padding(12.dp),
-        )
     }
 }
 
 @Composable
-private fun SectionLabel(text: Int, modifier: Modifier) {
-    Text(
-        stringResource(text),
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp),
-    )
+private fun Modifier.glass(): Modifier {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(22.dp)
+    return fillMaxWidth().clip(shape).background(colors.surface.copy(alpha = 0.78f))
+        .border(1.dp, Brush.linearGradient(listOf(colors.primary.copy(alpha = 0.8f), Color.Transparent, colors.tertiary.copy(alpha = 0.6f))), shape)
 }
 
-/** A row with no [onClick] is a feature still on the roadmap and says so. */
 @Composable
-private fun DrawerRow(
-    icon: ImageVector,
-    title: String,
-    modifier: Modifier,
-    note: String? = null,
-    onClick: (() -> Unit)? = null,
-) {
-    val color = if (onClick == null) {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-    Row(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun Tile(icon: ImageVector, label: Int, tint: Color, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.clip(RoundedCornerShape(20.dp)).background(tint.copy(alpha = 0.2f)).clickable(onClick = onClick).padding(vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, contentDescription = null, tint = color)
-        Spacer(Modifier.width(16.dp))
-        Column {
-            Text(title, color = color)
-            if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = color)
-        }
+        Icon(icon, null, tint = tint)
+        Text(stringResource(label), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+    }
+}
+
+@Composable
+private fun Toggle(label: Int, on: Boolean, change: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = change).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(label), Modifier.weight(1f))
+        Switch(checked = on, onCheckedChange = null)
     }
 }

@@ -1,6 +1,6 @@
 # Aveonix Roadmap
 
-Current version: 0.6.0
+Current version: 1.0.0
 
 `[x]` built  ·  `[ ]` not started. A version is **confirmed** only after CI is green and the phone checklist in [docs/QUALITY.md](docs/QUALITY.md) passes.
 
@@ -11,7 +11,8 @@ Current version: 0.6.0
 | 0.3 | Safety | Runs on a phone; storage-full handling open |
 | 0.4 | Finding files | Runs on a phone |
 | 0.5 | Quick access | Runs on a phone |
-| 0.6 | Power browsing | Batch rename built, not compiled; folder sheets and OTG open |
+| 0.6 | Power browsing | Runs on a phone; folder sheets and OTG open |
+| 1.0 | First release | Built, not compiled; multi-device testing open |
 | 0.6 to 3.2 | Later features to smart tools | Planned |
 
 ## Version 0.1 App shell and browsing ✅
@@ -78,8 +79,8 @@ Also delivered in 0.2:
 
 ## Version 1.0 First release
 
-- [ ] Image preview.
-- [ ] Text preview.
+- [x] Image preview.
+- [x] Text preview.
 - [ ] Accent colors and polish.
 - [ ] Test on several devices and release.
 - [ ] Image and text preview transitions; performance check.
