@@ -2,6 +2,10 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow the roadmap.
 
+## [1.1.1]
+
+- Collection pages with folder tabs, date sections, sort, zoomable grid and selection actions.
+
 ## [1.1.0]
 
 - Collections open as real pages and load from one shared scan. In-app audio player with queue, speed and morphing shape.

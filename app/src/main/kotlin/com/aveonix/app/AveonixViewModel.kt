@@ -270,7 +270,7 @@ class AveonixViewModel(
                 if (scan?.isActive != true) countCategories()
                 scan?.join()
             }
-            val list = withContext(Dispatchers.IO) { index?.get(category).orEmpty().filter { it.exists() }.take(500).map(::entry) }
+            val list = withContext(Dispatchers.IO) { index?.get(category).orEmpty().filter { it.exists() }.take(3000).map(::entry) }
             if (collection?.first == category.title) collection = category.title to list
             pageLoading = false
         }
