@@ -72,7 +72,8 @@ fun DrawerContent(
             DrawerRow(Glyphs.Drive, stringResource(name), follow()) { onOpenVolume(volume.path) }
         }
         Spacer(Modifier.height(8.dp))
-        DrawerRow(Glyphs.Star, stringResource(R.string.drawer_favorites), follow(), stringResource(R.string.soon_in, "0.5"))
+        DrawerRow(Glyphs.Star, stringResource(R.string.drawer_favorites), follow(), onClick = { model.openFavorites() })
+        DrawerRow(Glyphs.of(com.aveonix.core.FileKind.DOCUMENT), stringResource(R.string.recent), follow(), onClick = { model.openRecent() })
         DrawerRow(Glyphs.Trash, stringResource(R.string.drawer_trash), follow(), onClick = { model.openTrash() })
 
         SectionLabel(R.string.drawer_theme, follow())
@@ -100,6 +101,17 @@ fun DrawerContent(
         ) {
             Text(stringResource(R.string.drawer_reduce_motion), Modifier.weight(1f))
             Switch(checked = model.reduceMotion, onCheckedChange = null)
+        }
+        Row(
+            follow()
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .toggleable(model.showHidden, role = Role.Switch) { model.chooseShowHidden(it) }
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.show_hidden), Modifier.weight(1f))
+            Switch(checked = model.showHidden, onCheckedChange = null)
         }
         Text(
             stringResource(R.string.version_label, BuildConfig.VERSION_NAME),

@@ -1,6 +1,6 @@
 AVEONIX - NEW CHAT PROMPT
 Paste this whole file into a new chat and attach the latest project zip.
-Current version: 0.4.0
+Current version: 0.5.0
 Updated: 2026-12-24
 
 ------------------------------------------------------------
@@ -12,10 +12,11 @@ You are continuing Aveonix, my Android file manager and multimedia app
 Read first: docs/HANDOFF.md, docs/PRODUCT.md, docs/ARCHITECTURE.md,
 ROADMAP.md, CHANGELOG.md.
 
-Where we are: 0.3.0 runs on my phone. 0.4.0 (search, sort, grid, thumbnails,
-previews, new Home) is written but NOT compiled. Ask for the build result first.
-Still open: storage-full handling, transfer foreground service, Trash and
-Arrange tests. Keep the UI compact: no big cards. Next: 0.5 in ROADMAP.md.
+Where we are: 0.4.0 runs on my phone. 0.5.0 (favorites, recents, hidden files,
+details, swipe toast, storage orb, layered drawer) is written but NOT compiled.
+Ask for the build result first. Still open: storage-full handling, transfer
+foreground service, tests for Trash and Arrange. I like compact UI, slow modern
+motion, no big cards. Next: 0.6 in ROADMAP.md.
 
 Tag format: vX.Y.Z-aveonix-beta.N
 

@@ -2,6 +2,10 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow the roadmap.
 
+## [0.5.0]
+
+- Favorites, recent files, hidden file toggle, details. Swipe-away messages, storage orb, layered drawer.
+
 ## [0.4.0]
 
 - Search, sort, filters, grid view, thumbnails, image, video and audio preview. New Home gauge and compact rows.

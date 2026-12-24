@@ -162,6 +162,52 @@ class AveonixViewModel(
 
     fun shown(entries: List<FileEntry>) = Arrange.apply(if (query.isBlank()) entries else found, sort, only)
 
+    var showHidden by mutableStateOf(preferences.showHidden)
+        private set
+    var favorites by mutableStateOf(preferences.favorites)
+        private set
+    var details by mutableStateOf<String?>(null)
+    /** A title and the files under it: favorites or recent. */
+    var collection by mutableStateOf<Pair<Int, List<FileEntry>>?>(null)
+
+    private fun entry(f: File) =
+        FileEntry(f.name, f.path, f.isDirectory, if (f.isFile) f.length() else 0L, f.lastModified(), f.list()?.size)
+
+    fun chooseShowHidden(show: Boolean) {
+        showHidden = show
+        preferences.showHidden = show
+        listings.clear()
+        stack?.let { load(it.current.path) }
+    }
+
+    fun toggleFavorite(path: String) {
+        favorites = if (path in favorites) favorites - path else favorites + path
+        preferences.favorites = favorites
+    }
+
+    fun openFavorites() {
+        viewModelScope.launch {
+            val list = withContext(Dispatchers.IO) { favorites.map(::File).filter { it.exists() }.map(::entry) }
+            collection = R.string.drawer_favorites to list.sortedBy { it.name.lowercase() }
+        }
+    }
+
+    fun openRecent() {
+        viewModelScope.launch {
+            val list = withContext(Dispatchers.IO) {
+                volumes.asSequence()
+                    .flatMap { v -> File(v.path).walkTopDown().onEnter { !it.name.startsWith('.') && it.name != "Android" } }
+                    .filter { it.isFile && !it.name.startsWith('.') }
+                    .map { it to it.lastModified() }
+                    .sortedByDescending { it.second }
+                    .take(50)
+                    .map { entry(it.first) }
+                    .toList()
+            }
+            collection = R.string.recent to list
+        }
+    }
+
     fun toggle(path: String) {
         selection = if (path in selection) selection - path else selection + path
     }
@@ -476,7 +522,10 @@ class AveonixViewModel(
     fun load(path: String) {
         loading[path]?.cancel()
         loading[path] = viewModelScope.launch {
-            listings[path] = withContext(Dispatchers.IO) { FolderReader.read(File(path)) }
+            listings[path] = withContext(Dispatchers.IO) { FolderReader.read(File(path), showHidden).let { result ->
+                    if (result !is FolderResult.Success) result
+                    else result.copy(entries = result.entries.filter { it.name != ".aveonix-trash" })
+                } }
         }
     }
 

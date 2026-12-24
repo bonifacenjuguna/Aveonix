@@ -79,10 +79,11 @@ fun OperationOverlay(model: AveonixViewModel, raised: Boolean) {
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 .padding(bottom = if (raised) 180.dp else 100.dp),
-        )
+        ) { FlingToast(it) }
         EmberBurst(model.burst)
         DeleteSheet(model)
         TrashScreen(model)
+        QuickAccess(model)
         ClashDialog(model)
     }
 }

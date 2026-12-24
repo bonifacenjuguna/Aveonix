@@ -1,6 +1,6 @@
 # Aveonix Roadmap
 
-Current version: 0.4.0
+Current version: 0.5.0
 
 `[x]` built  ·  `[ ]` not started. A version is **confirmed** only after CI is green and the phone checklist in [docs/QUALITY.md](docs/QUALITY.md) passes.
 
@@ -9,8 +9,9 @@ Current version: 0.4.0
 | 0.1 | App shell and browsing | ✅ Done (runs on a phone; text visibility fixed in 0.2) |
 | 0.2 | File operations | Runs on a phone; checklist not confirmed |
 | 0.3 | Safety | Runs on a phone; storage-full handling open |
-| 0.4 | Finding files | Built, not compiled |
-| 0.5 to 3.2 | Later features to smart tools | Planned |
+| 0.4 | Finding files | Runs on a phone |
+| 0.5 | Quick access | Built, not compiled |
+| 0.6 to 3.2 | Later features to smart tools | Planned |
 
 ## Version 0.1 App shell and browsing ✅
 
@@ -63,10 +64,10 @@ Also delivered in 0.2:
 
 ## Version 0.5 Quick access
 
-- [ ] Favorites.
-- [ ] Recent files.
-- [ ] Hidden file toggle.
-- [ ] File properties and metadata.
+- [x] Favorites.
+- [x] Recent files.
+- [x] Hidden file toggle.
+- [x] File properties and metadata.
 
 ## Version 0.6 Power browsing
 

@@ -143,7 +143,7 @@ fun BrowseScreen(model: AveonixViewModel, backEnabled: Boolean, onMenu: () -> Un
         }
     }
 
-    Preview(model)
+    if (model.collection == null) Preview(model)
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
@@ -153,6 +153,11 @@ fun BrowseScreen(model: AveonixViewModel, backEnabled: Boolean, onMenu: () -> Un
                 ScreenHeader(folderName(model, stack.current.path), onMenu, summary(model, stack.current.path))
                 Breadcrumbs(model, stack)
                 FindBar(model)
+            }
+            model.selection.singleOrNull()?.let { path ->
+                androidx.compose.material3.TextButton({ model.details = path }) {
+                    androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.details))
+                }
             }
             AnimatedContent(
                 targetState = stack,

@@ -14,6 +14,14 @@ class Preferences(context: Context) {
             ?: ThemeMode.SYSTEM
         set(value) = prefs.edit { putString("theme", value.name) }
 
+    var showHidden: Boolean
+        get() = prefs.getBoolean("hidden", false)
+        set(value) = prefs.edit { putBoolean("hidden", value) }
+
+    var favorites: Set<String>
+        get() = prefs.getStringSet("favorites", null).orEmpty().toSet()
+        set(value) = prefs.edit { putStringSet("favorites", value) }
+
     var reduceMotion: Boolean
         get() = prefs.getBoolean("reduce_motion", false)
         set(value) = prefs.edit { putBoolean("reduce_motion", value) }

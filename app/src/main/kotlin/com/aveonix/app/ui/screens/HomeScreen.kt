@@ -1,5 +1,10 @@
 package com.aveonix.app.ui.screens
 
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
@@ -142,30 +147,38 @@ private fun VolumeSheet(volume: Volume, onClick: () -> Unit) {
     val reduced = LocalReducedMotion.current
     val fill = remember(volume.path) { Animatable(0f) }
     LaunchedEffect(volume.usedFraction) { fill.animateTo(volume.usedFraction, Motion.smooth()) }
-    val spin = if (reduced) 0f else rememberInfiniteTransition(label = "orbit").animateFloat(
-        0f, 360f, infiniteRepeatable(tween(6000, easing = LinearEasing)), label = "spin",
+    // One slow turn every 18 seconds.
+    val turn = if (reduced) 0f else rememberInfiniteTransition(label = "orb").animateFloat(
+        0f, 6.2832f, infiniteRepeatable(tween(18000, easing = LinearEasing)), label = "turn",
     ).value
-    Box(Modifier.fillMaxWidth().height(264.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(240.dp)) {
-            val line = 14.dp.toPx()
-            drawCircle(colors.surfaceContainerHigh, style = Stroke(line))
-            val sweep = 360f * fill.value
-            drawArc(colors.primary.copy(alpha = 0.18f), -90f, sweep, false, style = Stroke(line * 2.4f, cap = StrokeCap.Round))
-            drawArc(colors.primary, -90f, sweep, false, style = Stroke(line, cap = StrokeCap.Round))
-            // Three comets circling outside the gauge.
-            listOf(colors.primary, colors.tertiary, colors.onSurface).forEachIndexed { i, color ->
-                for (t in 0..10) {
-                    val angle = Math.toRadians((spin * (i + 1) + i * 120 - t * 4).toDouble())
-                    val r = size.width / 2 + (10 + i * 5).dp.toPx()
-                    drawCircle(
-                        color, (3.5f - t * 0.3f).dp.toPx(),
-                        center + Offset(cos(angle).toFloat() * r, sin(angle).toFloat() * r), 1f - t / 11f,
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Canvas(Modifier.size(132.dp)) {
+            val r = size.minDimension * 0.4f
+            drawCircle(
+                Brush.radialGradient(listOf(colors.primary.copy(alpha = 0.35f), Color.Transparent), center, r * 1.25f),
+                r * 1.25f,
+            )
+            val ball = Path().apply { addOval(Rect(center, r)) }
+            clipPath(ball) {
+                drawCircle(colors.surfaceContainerHigh, r)
+                // Drifting clouds of colour; they sit higher as storage fills.
+                listOf(colors.primary, colors.tertiary, colors.primary).forEachIndexed { i, color ->
+                    val at = center + Offset(
+                        cos(turn + i * 2.1f) * r * 0.45f,
+                        r * (1f - fill.value * 1.4f) + sin(turn * 2 + i * 2.1f) * r * 0.3f,
                     )
+                    drawCircle(Brush.radialGradient(listOf(color, Color.Transparent), at, r * 1.2f), r * 1.2f, at)
                 }
+                val shine = center - Offset(r * 0.35f, r * 0.4f)
+                drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.55f), Color.Transparent), shine, r * 0.6f), r * 0.6f, shine)
             }
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(stringResource(R.string.storage_used, (fill.value * 100).roundToInt()), style = MaterialTheme.typography.headlineLarge)
+        Spacer(Modifier.width(16.dp))
+        Column {
+            Text(stringResource(R.string.storage_used, (fill.value * 100).roundToInt()), style = MaterialTheme.typography.headlineMedium)
             Text(stringResource(R.string.storage_free, Format.size(volume.free), Format.size(volume.total)), style = MaterialTheme.typography.bodySmall)
             Text(
                 stringResource(if (volume.removable) R.string.storage_removable else R.string.storage_internal),
