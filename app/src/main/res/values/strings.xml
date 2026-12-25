@@ -341,4 +341,5 @@
     <string name="hide_failed">Some files could not be moved</string>
     <string name="open_source">Open source licences</string>
     <string name="open_in_editor">Open in editor</string>
+    <string name="shortcut_trash">Trash</string>
 </resources>

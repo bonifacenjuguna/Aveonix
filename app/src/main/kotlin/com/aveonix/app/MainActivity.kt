@@ -28,6 +28,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun receive(intent: Intent?) {
+        Shortcuts.from(intent)?.let { model.shortcut = it }
         if (intent?.action == Intent.ACTION_VIEW) model.incoming = intent.data
         if (intent?.action == PlaybackService.OPEN_PLAYER) Player.get(this).let { if (it.current != null) it.openRequest = true }
     }
@@ -46,6 +47,7 @@ class MainActivity : ComponentActivity() {
         window.setBackgroundDrawable(ColorDrawable(back.toInt()))
         val coldStart = savedInstanceState == null
         if (coldStart) receive(intent)
+        Shortcuts.publish(this)
         setContent { AveonixApp(playIntro = coldStart) }
     }
 }

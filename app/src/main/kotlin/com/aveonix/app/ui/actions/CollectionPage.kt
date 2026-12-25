@@ -85,13 +85,32 @@ fun CollectionPage(model: AveonixViewModel) {
         var layout by rememberChoice("layout_$key", -1) // -1 automatic, 0 list, 1 tiles
 
         // Deleted files drop out as soon as the storage changes.
-        val present = remember(all, model.revision) { all.filter { File(it.path).exists() } }
+        // Checked off the main thread, so a large library does not stall the page.
+        val present by androidx.compose.runtime.key(title) {
+            produceState(all, all, model.revision) {
+                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { all.filter { File(it.path).exists() } }
+            }
+        }
+        val search = title == R.string.find
+        var kind by remember(title) { mutableStateOf<FileKind?>(null) }
+        // Search stays on its history until something is typed or a type is picked.
+        val idle = search && query.isBlank() && kind == null
+        val history = remember { context.getSharedPreferences("search", 0) }
+        var past by remember { mutableStateOf(history.getString("past", "").orEmpty().split('\n').filter { it.isNotBlank() }) }
+        fun keep(list: List<String>) {
+            past = list
+            history.edit().putString("past", list.joinToString("\n")).apply()
+        }
+        fun savePast() {
+            val text = query.trim()
+            if (search && text.isNotEmpty()) keep((listOf(text) + past.filter { !it.equals(text, true) }).take(20))
+        }
         val folders = remember(present) {
             present.groupingBy { File(it.path).parent.orEmpty() }.eachCount().entries.sortedByDescending { it.value }
         }
-        val entries = remember(present, folder, query, order) {
-            val kept = present.filter {
-                (folder == null || File(it.path).parent == folder) && it.name.contains(query.trim(), ignoreCase = true)
+        val entries = remember(present, folder, query, order, kind, idle) {
+            val kept = if (idle) emptyList() else present.filter {
+                (kind == null || it.kind == kind) && (folder == null || File(it.path).parent == folder) && it.name.contains(query.trim(), ignoreCase = true)
             }
             kept.sortedWith(Arrange.files(order))
         }
@@ -119,6 +138,7 @@ fun CollectionPage(model: AveonixViewModel) {
         val selecting = model.selection.isNotEmpty()
 
         fun open(entry: FileEntry) {
+            if (!selecting) savePast()
             when {
                 selecting -> model.toggle(entry.path)
                 entry.isFolder -> model.volumes.firstOrNull { entry.path.startsWith(it.path) }?.let {
@@ -217,10 +237,12 @@ fun CollectionPage(model: AveonixViewModel) {
                     OutlinedTextField(
                         query, { query = it }, Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp), singleLine = true,
                         shape = androidx.compose.foundation.shape.CircleShape, placeholder = { Text(stringResource(R.string.search_hint)) },
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { savePast() }),
                     )
                 }
                 // Albums as small prints.
-                if (folders.size > 1) LazyRow(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (folders.size > 1 && !idle) LazyRow(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(listOf<String?>(null) + folders.map { it.key }) { path ->
                         Column(Modifier.width(60.dp).clickable { folder = path }, horizontalAlignment = Alignment.CenterHorizontally) {
                             present.firstOrNull { path == null || File(it.path).parent == path }?.let {
@@ -230,20 +252,42 @@ fun CollectionPage(model: AveonixViewModel) {
                         }
                     }
                 }
-                if (songs.isNotEmpty() && !selecting) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val films = entries.filter { it.kind == FileKind.VIDEO }
+                // Pages holding several types get one row of filters instead of stacked play buttons.
+                val mixed = search || (present.any { it.kind == FileKind.AUDIO } && present.any { it.kind == FileKind.VIDEO })
+                if (mixed && !selecting) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        FileKind.IMAGE to R.string.only_images, FileKind.VIDEO to R.string.only_videos, FileKind.AUDIO to R.string.only_audio,
+                        FileKind.DOCUMENT to R.string.only_docs, FileKind.APP to R.string.apps, FileKind.ARCHIVE to R.string.archives,
+                    ).forEach { (type, label) ->
+                        FilterChip(kind == type, { kind = if (kind == type) null else type; folder = null }, { Text(stringResource(label)) })
+                    }
+                }
+                if (!mixed && songs.isNotEmpty() && !selecting) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button({ model.player.play(songs, 0) }) { Text(stringResource(R.string.play_all)) }
                     OutlinedButton({ model.player.play(songs.shuffled(), 0) }) { Text(stringResource(R.string.shuffle)) }
                     OutlinedButton({ model.audioPage = AudioPage.Playlists }) { Text(stringResource(R.string.playlists)) }
                     OutlinedButton({ model.audioPage = AudioPage.History }) { Text(stringResource(R.string.history)) }
                 }
-                val films = entries.filter { it.kind == FileKind.VIDEO }
-                if (films.isNotEmpty() && !selecting) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!mixed && films.isNotEmpty() && !selecting) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button({ model.video.open(films, 0) }) { Text(stringResource(R.string.play_all)) }
                     OutlinedButton({ model.video.open(films.shuffled(), 0) }) { Text(stringResource(R.string.shuffle)) }
                     OutlinedButton({ model.audioPage = AudioPage.Watching }) { Text(stringResource(R.string.continue_watching)) }
                 }
-                if (model.pageLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                else if (entries.isEmpty()) Text(stringResource(R.string.nothing_yet), Modifier.padding(16.dp))
+                if (idle && past.isNotEmpty()) Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.history), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    TextButton({ keep(emptyList()) }) { Text(stringResource(R.string.clear_history)) }
+                }
+                if (idle) androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f, fill = false)) {
+                    items(past, key = { it }) { text ->
+                        Row(Modifier.fillMaxWidth().clickable { query = text }.padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(text, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            IconButton({ keep(past - text) }) { Icon(Glyphs.Close, stringResource(R.string.remove_label)) }
+                        }
+                    }
+                }
+                if (model.pageLoading && !idle) LinearProgressIndicator(Modifier.fillMaxWidth())
+                else if (entries.isEmpty() && !idle) Text(stringResource(R.string.nothing_yet), Modifier.padding(16.dp))
 
                 val grid = rememberLazyGridState()
                 LazyVerticalGrid(

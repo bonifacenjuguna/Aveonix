@@ -330,7 +330,11 @@ class AveonixViewModel(
             }
             val list = withContext(Dispatchers.IO) {
                 index.orEmpty().filterKeys { it != Category.DOWNLOADS }.values.flatten()
-                    .filter { it.exists() }.map(::entry)
+                    .mapNotNull { f ->
+                        // Only files are indexed, so skip the folder checks that slow a big library down.
+                        val changed = f.lastModified()
+                        if (changed == 0L) null else FileEntry(f.name, f.path, false, f.length(), changed, null)
+                    }
             }
             if (collection?.first == R.string.find) collection = R.string.find to list
             pageLoading = false
@@ -860,6 +864,27 @@ class AveonixViewModel(
         search("")
         clearSelection()
         stopEditing()
+    }
+
+    /** A home screen shortcut waiting for storage to be ready. */
+    var shortcut by mutableStateOf<String?>(null)
+
+    fun runShortcut() {
+        val id = shortcut ?: return
+        if (volumes.isEmpty()) return
+        shortcut = null
+        // Close whatever was on top, so the chosen page is what shows.
+        select(Tab.HOME)
+        collection = null
+        audioPage = null
+        playerFull = false
+        trash = null
+        when (id) {
+            "search" -> openSearch()
+            "favorites" -> openFavorites()
+            "downloads" -> openCategory(Category.DOWNLOADS)
+            "trash" -> openTrash()
+        }
     }
 
     fun select(newTab: Tab) {

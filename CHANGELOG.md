@@ -24,6 +24,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow 
 - App lock no longer closes the video when Picture-in-Picture starts.
 - In-app window: stays clear of system bars, proper 10 second buttons, plays the next video.
 - Rotated videos get the right window shape; smoother shrink animation.
+- Hold the app icon for Search, Favorites, Downloads and Trash.
+- Search opens on your search history, with type filters, and loads large libraries faster.
+- One row of options instead of two stacked play rows.
+- The music progress bar no longer flashes full when changing songs.
+- Editor history can be cleared one item at a time or all at once.
 - Not yet compiled or tested on a phone.
 
 ## [1.41.0]

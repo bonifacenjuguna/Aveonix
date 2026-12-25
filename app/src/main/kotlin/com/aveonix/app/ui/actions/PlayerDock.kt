@@ -159,7 +159,7 @@ private fun MiniPlayer(player: Player, lift: MutableFloatState, hide: () -> Unit
                 Control(Glyphs.Previous, R.string.previous, 38) { player.skip(-1) }
                 Box(contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(
-                        progress = { (at.toFloat() / player.duration.coerceAtLeast(1)).coerceIn(0f, 1f) },
+                        progress = { if (player.duration > 0) (at.toFloat() / player.duration).coerceIn(0f, 1f) else 0f },
                         modifier = Modifier.size(42.dp), color = colors.primary, trackColor = colors.onSurface.copy(alpha = 0.15f), strokeWidth = 2.dp,
                     )
                     Control(if (player.playing) Glyphs.Pause else Glyphs.Play, if (player.playing) R.string.pause else R.string.play, 38) { player.toggle() }
@@ -305,12 +305,12 @@ private fun FullPlayer(model: AveonixViewModel, shrink: () -> Unit, back: () -> 
                 }
                 val length = player.duration.coerceAtLeast(1)
                 Slider(
-                    (scrub ?: at.toFloat()).coerceIn(0f, length.toFloat()), { scrub = it }, valueRange = 0f..length.toFloat(),
+                    (scrub ?: if (player.duration > 0) at.toFloat() else 0f).coerceIn(0f, length.toFloat()), { scrub = it }, valueRange = 0f..length.toFloat(),
                     onValueChangeFinished = { scrub?.let { at = it.toInt(); player.seek(at) }; scrub = null },
                     colors = SliderDefaults.colors(thumbColor = ink, activeTrackColor = ink, inactiveTrackColor = ink.copy(alpha = 0.25f)),
                 )
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                    Text(time(scrub?.toInt() ?: at), style = MaterialTheme.typography.labelMedium)
+                    Text(time(scrub?.toInt() ?: if (player.duration > 0) at else 0), style = MaterialTheme.typography.labelMedium)
                     Text(time(player.duration), style = MaterialTheme.typography.labelMedium)
                 }
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.SpaceEvenly, Alignment.CenterVertically) {

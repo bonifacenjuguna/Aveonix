@@ -93,6 +93,7 @@ fun AveonixApp(playIntro: Boolean, model: AveonixViewModel = viewModel()) {
                 when (model.hasAccess) {
                     true -> {
                         Shell(model)
+                        LaunchedEffect(model.shortcut, model.volumes) { model.runShortcut() }
                         Incoming(model)
                     }
                     false -> AccessRequest(model)
