@@ -70,7 +70,7 @@ fun NameRow(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(kindTint(kind).copy(alpha = 0.18f)),
+                Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Glyphs.of(kind), contentDescription = null, tint = kindTint(kind))

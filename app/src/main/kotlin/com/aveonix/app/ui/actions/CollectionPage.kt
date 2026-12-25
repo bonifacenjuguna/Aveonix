@@ -1,5 +1,12 @@
 package com.aveonix.app.ui.actions
 
+import com.aveonix.app.ui.fastScroll
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import com.aveonix.app.ui.rememberChoice
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
@@ -9,7 +16,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,15 +29,24 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aveonix.app.AveonixViewModel
 import com.aveonix.app.R
-import com.aveonix.app.data.openWithAnotherApp
+import com.aveonix.app.ui.openFile
+import com.aveonix.core.SizeBands
 import com.aveonix.app.data.shareFiles
 import com.aveonix.app.ui.icons.Glyphs
 import com.aveonix.app.ui.screens.Thumb
+import com.aveonix.app.ui.NowPlayingName
+import com.aveonix.app.ui.SelectMark
+import com.aveonix.app.ui.SelectionWash
+import com.aveonix.app.ui.SortButton
+import com.aveonix.app.ui.sortLabel
+import com.aveonix.core.Arrange
+import com.aveonix.core.SortOrder
 import com.aveonix.app.ui.theme.Motion
 import com.aveonix.core.FileEntry
 import com.aveonix.core.FileKind
@@ -39,12 +54,8 @@ import java.io.File
 import java.text.DateFormat
 import java.util.Date
 
-private enum class Order(val label: Int) {
-    NEWEST(R.string.sort_newest), OLDEST(R.string.sort_oldest), LARGEST(R.string.sort_largest), NAME(R.string.sort_name)
-}
-
 /** Folder tabs, date sections, list or zoomable grid, and actions on a selection. */
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun CollectionPage(model: AveonixViewModel) {
     var last by remember { mutableStateOf<Pair<Int, List<FileEntry>>?>(null) }
@@ -64,12 +75,14 @@ fun CollectionPage(model: AveonixViewModel) {
         val (title, all) = last ?: return@AnimatedVisibility
         val context = LocalContext.current
         var query by remember(title) { mutableStateOf("") }
-        var searching by remember(title) { mutableStateOf(false) }
+        var searching by remember(title) { mutableStateOf(title == R.string.find) }
         var folder by remember(title) { mutableStateOf<String?>(null) }
-        var order by remember(title) { mutableStateOf(Order.NEWEST) }
-        var columns by remember(title) { mutableIntStateOf(3) }
-        var grid by remember(title) { mutableStateOf<Boolean?>(null) }
-        var menu by remember { mutableStateOf(false) }
+        // Kept per page, by name because resource numbers change between builds.
+        val key = context.resources.getResourceEntryName(title)
+        var orderAt by rememberChoice("sort_$key", SortOrder.NEWEST.ordinal)
+        val order = SortOrder.entries.getOrElse(orderAt) { SortOrder.NEWEST }
+        var columns by rememberChoice("columns_$key", 3)
+        var layout by rememberChoice("layout_$key", -1) // -1 automatic, 0 list, 1 tiles
 
         // Deleted files drop out as soon as the storage changes.
         val present = remember(all, model.revision) { all.filter { File(it.path).exists() } }
@@ -80,17 +93,14 @@ fun CollectionPage(model: AveonixViewModel) {
             val kept = present.filter {
                 (folder == null || File(it.path).parent == folder) && it.name.contains(query.trim(), ignoreCase = true)
             }
-            when (order) {
-                Order.NEWEST -> kept.sortedByDescending { it.modified }
-                Order.OLDEST -> kept.sortedBy { it.modified }
-                Order.LARGEST -> kept.sortedByDescending { it.size }
-                Order.NAME -> kept.sortedBy { it.name.lowercase() }
-            }
+            kept.sortedWith(Arrange.files(order))
         }
         val today = stringResource(R.string.today)
         val yesterday = stringResource(R.string.yesterday)
         val sections = remember(entries, order) {
-            if (order == Order.LARGEST || order == Order.NAME) {
+            if (order == SortOrder.LARGEST || order == SortOrder.SMALLEST) {
+                entries.groupBy { SizeBands.label(it.size) }.toList()
+            } else if (order != SortOrder.NEWEST && order != SortOrder.OLDEST) {
                 listOf("" to entries)
             } else {
                 val format = DateFormat.getDateInstance(DateFormat.LONG)
@@ -104,7 +114,7 @@ fun CollectionPage(model: AveonixViewModel) {
             }
         }
         val visual = present.isNotEmpty() && present.all { it.kind == FileKind.IMAGE || it.kind == FileKind.VIDEO }
-        val tiles = grid ?: visual
+        val tiles = if (layout < 0) visual else layout == 1
         val songs = entries.filter { it.kind == FileKind.AUDIO }
         val selecting = model.selection.isNotEmpty()
 
@@ -115,70 +125,132 @@ fun CollectionPage(model: AveonixViewModel) {
                     leave()
                     model.browse(it.path, entry.path)
                 }
-                entry.kind == FileKind.AUDIO -> model.player.play(songs, songs.indexOf(entry))
-                entry.kind == FileKind.IMAGE || entry.kind == FileKind.VIDEO -> {
-                    val same = entries.filter { it.kind == entry.kind }
-                    model.preview = same to same.indexOf(entry)
-                }
-                !openWithAnotherApp(context, entry) -> model.show(R.string.no_app_for_file)
+                else -> model.openFile(entry, entries)
             }
         }
 
         // The Surface also stops touches reaching the screen underneath.
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.statusBarsPadding()) {
-                Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton({ if (selecting) model.clearSelection() else leave() }) {
-                        Icon(if (selecting) Glyphs.Close else Glyphs.Back, stringResource(R.string.back))
+                        Icon(if (selecting) Glyphs.Close else Glyphs.Back, stringResource(if (selecting) R.string.action_cancel else R.string.back))
                     }
-                    Text(
-                        if (selecting) "${model.selection.size}" else stringResource(title),
-                        Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall,
-                    )
-                    if (selecting) {
-                        IconButton({
-                            if (!shareFiles(context, model.selection.toList())) model.show(R.string.problem_failed)
-                        }) { Icon(Glyphs.Share, stringResource(R.string.share)) }
-                        IconButton(model::askDelete) { Icon(Glyphs.Trash, stringResource(R.string.action_delete)) }
-                    } else {
-                        TextButton({ searching = !searching; query = "" }) { Text(stringResource(R.string.find)) }
-                        TextButton({ grid = !tiles }) { Text(stringResource(if (tiles) R.string.view_list else R.string.view_grid)) }
+                    Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                        Text(
+                            if (selecting) pluralStringResource(R.plurals.selected_count, model.selection.size, model.selection.size) else stringResource(title),
+                            style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                        if (!selecting && entries.isNotEmpty()) Text(
+                            "${entries.size} items · ${Formatter.formatFileSize(context, entries.sumOf { it.size })}",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    if (!selecting) {
+                        IconButton({ searching = !searching; query = "" }) { Icon(Glyphs.Search, stringResource(R.string.find)) }
+                        SortButton(SortOrder.entries.map(::sortLabel), order.ordinal) { orderAt = it }
+                        var options by remember { mutableStateOf(false) }
                         Box {
-                            TextButton({ menu = true }) { Text(stringResource(order.label)) }
-                            DropdownMenu(menu, { menu = false }) {
-                                Order.entries.forEach {
-                                    DropdownMenuItem({ Text(stringResource(it.label)) }, { order = it; menu = false })
+                            IconButton({ options = true }) { Icon(Glyphs.More, "More") }
+                            DropdownMenu(options, { options = false }) {
+                                DropdownMenuItem(
+                                    { Text(stringResource(if (tiles) R.string.view_list else R.string.view_grid)) },
+                                    { options = false; layout = if (tiles) 0 else 1 },
+                                    leadingIcon = { Icon(if (tiles) Glyphs.Rows else Glyphs.Grid, null) },
+                                )
+                                DropdownMenuItem(
+                                    { Text(stringResource(R.string.action_select_all)) },
+                                    { options = false; entries.forEach { if (it.path !in model.selection) model.toggle(it.path) } },
+                                    leadingIcon = { Icon(Glyphs.SelectAll, null) },
+                                )
+                            }
+                        }
+                    }
+                    if (selecting) {
+                        val chosen = entries.filter { it.path in model.selection }
+                        val music = chosen.filter { it.kind == FileKind.AUDIO }
+                        var more by remember { mutableStateOf(false) }
+                        fun carry(move: Boolean) {
+                            val paths = chosen.map { it.path }
+                            val first = paths.firstOrNull() ?: return
+                            val root = model.volumes.firstOrNull { first.startsWith(it.path) } ?: return
+                            model.collection = null
+                            model.browse(root.path, File(first).parent ?: root.path)
+                            paths.forEach { model.toggle(it) }
+                            model.startCarry(move)
+                        }
+                        if (music.isNotEmpty()) IconButton({ model.clearSelection(); model.player.play(music, 0) }) {
+                            Icon(Glyphs.Play, stringResource(R.string.play))
+                        }
+                        IconButton({
+                            chosen.filter { it.path !in model.favorites }.forEach { model.toggleFavorite(it.path) }
+                            model.clearSelection()
+                        }) { val all = chosen.isNotEmpty() && chosen.all { it.path in model.favorites }
+                            Icon(if (all) Glyphs.StarFilled else Glyphs.Star, stringResource(if (all) R.string.starred else R.string.favorite_short))
+                        }
+                        IconButton({ if (!shareFiles(context, model.selection.toList())) model.show(R.string.problem_failed) }) {
+                            Icon(Glyphs.Share, stringResource(R.string.share))
+                        }
+                        IconButton(model::askDelete) { Icon(Glyphs.Trash, stringResource(R.string.action_delete)) }
+                        Box {
+                            IconButton({ more = true }) { Icon(Glyphs.More, stringResource(R.string.info)) }
+                            DropdownMenu(more, { more = false }) {
+                                @Composable
+                                fun item(label: Int, icon: androidx.compose.ui.graphics.vector.ImageVector, act: () -> Unit) =
+                                    DropdownMenuItem({ Text(stringResource(label)) }, { more = false; act() }, leadingIcon = { Icon(icon, null) })
+                                if (music.isNotEmpty()) {
+                                    item(R.string.add_to_playlist, Glyphs.Rows) { model.clearSelection(); model.audioPage = AudioPage.AddTo(music.map { it.path }) }
+                                    item(R.string.play_next, Glyphs.Plus) { model.clearSelection(); model.player.playNext(music) }
+                                    item(R.string.shuffle, Glyphs.Shuffle) { model.clearSelection(); model.player.play(music.shuffled(), 0) }
                                 }
+                                item(R.string.action_select_all, Glyphs.SelectAll) { entries.forEach { if (it.path !in model.selection) model.toggle(it.path) } }
+                                item(R.string.copy_label, Glyphs.Copy) { carry(false) }
+                                item(R.string.move_label, Glyphs.Move) { carry(true) }
+                                if (chosen.size > 1) item(R.string.batch_rename, Glyphs.Rename) { model.renaming = chosen.map { it.path }.sorted() }
+                                if (chosen.size == 1) item(R.string.info, Glyphs.Info) { model.details = chosen.first().path }
+                                item(R.string.move_to_vault, Glyphs.Lock) { model.moveToVault(chosen.map { it.path }) }
                             }
                         }
                     }
                 }
                 AnimatedVisibility(searching) {
                     OutlinedTextField(
-                        query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp), singleLine = true,
-                        shape = RoundedCornerShape(16.dp), placeholder = { Text(stringResource(R.string.search_hint)) },
+                        query, { query = it }, Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp), singleLine = true,
+                        shape = androidx.compose.foundation.shape.CircleShape, placeholder = { Text(stringResource(R.string.search_hint)) },
                     )
                 }
-                LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item {
-                        FilterChip(folder == null, { folder = null }, { Text("${stringResource(R.string.all)}  ${present.size}") })
-                    }
-                    items(folders.size) { i ->
-                        val (path, count) = folders[i]
-                        FilterChip(folder == path, { folder = path }, { Text("${File(path).name}  $count") })
+                // Albums as small prints.
+                if (folders.size > 1) LazyRow(contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(listOf<String?>(null) + folders.map { it.key }) { path ->
+                        Column(Modifier.width(60.dp).clickable { folder = path }, horizontalAlignment = Alignment.CenterHorizontally) {
+                            present.firstOrNull { path == null || File(it.path).parent == path }?.let {
+                                Thumb(it, Modifier.size(52.dp).border(if (folder == path) 3.dp else 0.dp, if (folder == path) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(10.dp)).padding(3.dp).clip(RoundedCornerShape(8.dp)))
+                            }
+                            Text(path?.let { File(it).name } ?: stringResource(R.string.all), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall)
+                        }
                     }
                 }
-                if (songs.isNotEmpty() && !selecting) Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (songs.isNotEmpty() && !selecting) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button({ model.player.play(songs, 0) }) { Text(stringResource(R.string.play_all)) }
                     OutlinedButton({ model.player.play(songs.shuffled(), 0) }) { Text(stringResource(R.string.shuffle)) }
+                    OutlinedButton({ model.audioPage = AudioPage.Playlists }) { Text(stringResource(R.string.playlists)) }
+                    OutlinedButton({ model.audioPage = AudioPage.History }) { Text(stringResource(R.string.history)) }
+                }
+                val films = entries.filter { it.kind == FileKind.VIDEO }
+                if (films.isNotEmpty() && !selecting) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button({ model.video.open(films, 0) }) { Text(stringResource(R.string.play_all)) }
+                    OutlinedButton({ model.video.open(films.shuffled(), 0) }) { Text(stringResource(R.string.shuffle)) }
+                    OutlinedButton({ model.audioPage = AudioPage.Watching }) { Text(stringResource(R.string.continue_watching)) }
                 }
                 if (model.pageLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 else if (entries.isEmpty()) Text(stringResource(R.string.nothing_yet), Modifier.padding(16.dp))
 
+                val grid = rememberLazyGridState()
                 LazyVerticalGrid(
                     GridCells.Fixed(if (tiles) columns else 1),
+                    state = grid,
                     // Pinch to change how many tiles fit across.
-                    modifier = Modifier.pointerInput(Unit) {
+                    modifier = Modifier.weight(1f).fastScroll(grid, if (model.player.current != null) 180.dp else 0.dp).pointerInput(Unit) {
                         awaitEachGesture {
                             awaitFirstDown(requireUnconsumed = false)
                             var zoom = 1f
@@ -195,7 +267,7 @@ fun CollectionPage(model: AveonixViewModel) {
                             } while (event.changes.any { it.pressed })
                         }
                     },
-                    contentPadding = PaddingValues(start = 6.dp, end = 6.dp, bottom = 200.dp),
+                    contentPadding = PaddingValues(start = 6.dp, end = 6.dp, bottom = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
@@ -206,7 +278,7 @@ fun CollectionPage(model: AveonixViewModel) {
                                 IconButton({
                                     val missing = files.filter { it.path !in model.selection }
                                     (if (missing.isEmpty()) files else missing).forEach { model.toggle(it.path) }
-                                }) { Icon(Glyphs.SelectAll, stringResource(R.string.select_day)) }
+                                }) { Icon(Glyphs.SelectAll, stringResource(R.string.action_select_all)) }
                             }
                         }
                         items(files, key = { it.path }) { entry ->
@@ -225,33 +297,54 @@ fun CollectionPage(model: AveonixViewModel) {
                                             .padding(horizontal = 8.dp, vertical = 2.dp),
                                         color = Color.White, style = MaterialTheme.typography.labelSmall,
                                     )
-                                    if (selected) Box(
-                                        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
-                                        contentAlignment = Alignment.Center,
-                                    ) { Icon(Glyphs.Check, null, tint = MaterialTheme.colorScheme.onPrimary) }
+                                    if (selected) Box(Modifier.fillMaxSize().background(SelectionWash))
+                                    if (selecting) SelectMark(selected, Modifier.align(Alignment.BottomEnd))
                                 }
                             } else {
                                 Row(
-                                    press.clip(RoundedCornerShape(18.dp))
-                                        .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                                    press.clip(RoundedCornerShape(24.dp))
+                                        .background(if (selected) SelectionWash else Color.Transparent)
                                         .padding(8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Thumb(entry, Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)))
                                     Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                                        Text(entry.name, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+                                        if (entry.path == model.player.current?.path) NowPlayingName(entry.name, Modifier.fillMaxWidth())
+                                        else Text(entry.name, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+                                        com.aveonix.app.ui.screens.DeviceTag(entry.path)
                                         Text(
                                             "$size, ${DateUtils.getRelativeTimeSpanString(entry.modified)}",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
-                                    TextButton({ model.details = entry.path }) { Text(stringResource(R.string.info)) }
+                                    if (selecting) {
+                                        SelectMark(selected)
+                                    } else {
+                                        Box {
+                                            var more by remember { mutableStateOf(false) }
+                                            IconButton({ more = true }) { Icon(Glyphs.More, stringResource(R.string.info)) }
+                                            DropdownMenu(more, { more = false }) {
+                                                @Composable
+                                                fun item(label: Int, icon: androidx.compose.ui.graphics.vector.ImageVector, act: () -> Unit) =
+                                                    DropdownMenuItem({ Text(stringResource(label)) }, { more = false; act() }, leadingIcon = { Icon(icon, null) })
+                                                item(R.string.open_label, Glyphs.PlayLine) { open(entry) }
+                                                item(R.string.info, Glyphs.Info) { model.details = entry.path }
+                                                if (com.aveonix.core.FileKinds.of(entry.name) == com.aveonix.core.FileKind.AUDIO) item(R.string.edit_audio, Glyphs.Scissors) { model.audioEdit = entry.path }
+                                                if (com.aveonix.core.FileKinds.of(entry.name) == com.aveonix.core.FileKind.VIDEO) item(R.string.open_in_editor, Glyphs.Edit) { model.videoEdit = entry.path }
+                                                item(R.string.share, Glyphs.Share) { shareFiles(context, listOf(entry.path)) }
+                                                item(if (entry.path in model.favorites) R.string.starred else R.string.favorite_short, if (entry.path in model.favorites) Glyphs.StarFilled else Glyphs.Star) { model.toggleFavorite(entry.path) }
+                                                item(R.string.move_to_vault, Glyphs.Lock) { model.moveToVault(listOf(entry.path)) }
+                                                item(R.string.delete_label, Glyphs.Trash) { model.toggle(entry.path); model.askDelete() }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
+                Spacer(Modifier.navigationBarsPadding())
             }
         }
     }

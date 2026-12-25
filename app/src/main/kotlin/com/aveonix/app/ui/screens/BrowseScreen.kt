@@ -1,5 +1,16 @@
 package com.aveonix.app.ui.screens
 
+import com.aveonix.app.ui.fastScroll
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import android.content.Intent
+import com.aveonix.app.MainActivity
+import androidx.compose.material3.DropdownMenu
+import com.aveonix.app.ui.SortButton
+import com.aveonix.app.ui.sortLabel
+import com.aveonix.core.SortOrder
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material3.DropdownMenuItem
+import com.aveonix.app.Tab
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.lazy.grid.items
 import androidx.activity.compose.BackHandler
@@ -28,13 +39,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -66,7 +75,8 @@ import androidx.compose.ui.unit.dp
 import com.aveonix.app.AveonixViewModel
 import com.aveonix.app.Editing
 import com.aveonix.app.R
-import com.aveonix.app.data.openWithAnotherApp
+import com.aveonix.app.ui.openFile
+import com.aveonix.core.SizeBands
 import com.aveonix.app.data.shareFiles
 import com.aveonix.app.ui.actions.CarryDock
 import com.aveonix.app.ui.actions.SelectionBar
@@ -84,7 +94,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
-fun BrowseScreen(model: AveonixViewModel, backEnabled: Boolean, onMenu: () -> Unit) {
+fun BrowseScreen(model: AveonixViewModel, backEnabled: Boolean) {
     val stack = model.stack ?: return
     val reduced = LocalReducedMotion.current
     val context = LocalContext.current
@@ -132,39 +142,67 @@ fun BrowseScreen(model: AveonixViewModel, backEnabled: Boolean, onMenu: () -> Un
     }
 
     fun openFile(entry: FileEntry) {
-        when {
-            entry.kind == FileKind.APP -> model.show(R.string.apk_later)
-            entry.extension in setOf("txt", "md", "markdown", "json", "xml", "csv", "log", "kt", "java", "html") -> model.reading = entry.path
-            entry.kind == FileKind.IMAGE || entry.kind == FileKind.VIDEO || entry.kind == FileKind.AUDIO -> {
-                val all = (model.listings[stack.current.path] as? FolderResult.Success)?.entries.orEmpty()
-                val media = model.shown(all).filter { it.kind == entry.kind }
-                val at = media.indexOfFirst { it.path == entry.path }.coerceAtLeast(0)
-                if (entry.kind == FileKind.AUDIO) model.player.play(media, at) else model.preview = media to at
-            }
-            !openWithAnotherApp(context, entry) -> model.show(R.string.no_app_for_file)
-        }
+        val all = (model.listings[stack.current.path] as? FolderResult.Success)?.entries.orEmpty()
+        model.openFile(entry, model.shown(all))
     }
 
     Preview(model)
 
+    var finding by remember { mutableStateOf(false) }
+    var more by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
             if (selecting) {
-                SelectionHeader(model.selection.size, model::clearSelection, model::selectAll)
+                SelectionHeader(model)
             } else {
-                ScreenHeader(folderName(model, stack.current.path), onMenu, summary(model, stack.current.path))
+                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton({ if (stack.canGoUp) model.up() else model.select(Tab.HOME) }) {
+                        Icon(Glyphs.Back, stringResource(R.string.back))
+                    }
+                    Column(Modifier.weight(1f).padding(start = 4.dp)) {
+                        // A storage root keeps its short name big; "Storage" moves to the small line.
+                        val volume = model.volumes.firstOrNull { it.path == stack.current.path }
+                        val title = when {
+                            volume == null -> folderName(model, stack.current.path)
+                            volume.usb -> "OTG"
+                            volume.removable -> "External"
+                            else -> "Internal"
+                        }
+                        val counts = summary(model, stack.current.path)
+                        val below = if (volume == null) counts else listOfNotNull("Storage", counts).joinToString(" · ")
+                        Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        below?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    IconButton({ finding = !finding; model.search("") }) { Icon(Glyphs.Search, stringResource(R.string.find)) }
+                    SortButton(SortOrder.entries.map(::sortLabel), model.sort.ordinal) { model.sort = SortOrder.entries[it] }
+                    Box {
+                        IconButton({ more = true }) { Icon(Glyphs.More, stringResource(R.string.menu_more)) }
+                        DropdownMenu(more, { more = false }) {
+                            DropdownMenuItem(
+                                { Text(stringResource(if (model.grid) R.string.view_list else R.string.view_grid)) },
+                                { more = false; model.grid = !model.grid },
+                            )
+                            DropdownMenuItem({ Text(stringResource(R.string.new_folder)) }, { more = false; model.startNewFolder() })
+                            DropdownMenuItem({ Text(stringResource(R.string.menu_select_all)) }, { more = false; model.selectAll() })
+                            DropdownMenuItem({ Text(stringResource(R.string.info)) }, { more = false; model.details = stack.current.path })
+                            DropdownMenuItem(
+                                { Text(stringResource(if (model.showHidden) R.string.menu_hide_hidden else R.string.menu_show_hidden)) },
+                                { more = false; model.chooseShowHidden(!model.showHidden) },
+                            )
+                            DropdownMenuItem({ Text(stringResource(R.string.menu_new_window)) }, {
+                                more = false
+                                context.startActivity(
+                                    Intent(context, MainActivity::class.java)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK),
+                                )
+                            })
+                        }
+                    }
+                }
                 Breadcrumbs(model, stack)
-                FindBar(model)
-            }
-            if (model.selection.size > 1) {
-                androidx.compose.material3.TextButton({ model.renaming = model.selection.sorted() }) {
-                    androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.batch_rename))
-                }
-            }
-            model.selection.singleOrNull()?.let { path ->
-                androidx.compose.material3.TextButton({ model.details = path }) {
-                    androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.details))
-                }
+                if (finding) FindBar(model)
             }
             AnimatedContent(
                 targetState = stack,
@@ -200,19 +238,6 @@ fun BrowseScreen(model: AveonixViewModel, backEnabled: Boolean, onMenu: () -> Un
             }
         }
 
-        if (!selecting && carry == null && editing == null) {
-            ExtendedFloatingActionButton(
-                onClick = model::startNewFolder,
-                icon = { Icon(Glyphs.Plus, contentDescription = null) },
-                text = { Text(stringResource(R.string.new_folder)) },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .navigationBarsPadding()
-                    .padding(end = 20.dp, bottom = 96.dp),
-            )
-        }
         if (selecting) {
             val chosen = model.selection.toList()
             // From the listing already in memory, not the disk: Select all can mean hundreds.
@@ -260,22 +285,40 @@ fun BrowseScreen(model: AveonixViewModel, backEnabled: Boolean, onMenu: () -> Un
 }
 
 @Composable
-private fun SelectionHeader(count: Int, onClose: () -> Unit, onSelectAll: () -> Unit) {
+private fun SelectionHeader(model: AveonixViewModel) {
+    val count = model.selection.size
+    var more by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onClose) {
+        IconButton(onClick = model::clearSelection) {
             Icon(Glyphs.Close, contentDescription = stringResource(R.string.action_cancel))
         }
         Text(
             pluralStringResource(R.plurals.selected_count, count, count),
             style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.weight(1f).padding(start = 8.dp),
         )
-        IconButton(onClick = onSelectAll) {
+        IconButton(onClick = model::selectAll) {
             Icon(Glyphs.SelectAll, contentDescription = stringResource(R.string.action_select_all))
+        }
+        Box {
+            IconButton({ more = true }) { Icon(Glyphs.More, stringResource(R.string.menu_more)) }
+            DropdownMenu(more, { more = false }) {
+                model.selection.singleOrNull()?.let { path ->
+                    DropdownMenuItem({ Text(stringResource(R.string.details)) }, { more = false; model.details = path })
+                    if (com.aveonix.core.FileKinds.of(java.io.File(path).name) == com.aveonix.core.FileKind.AUDIO) {
+                        DropdownMenuItem({ Text(stringResource(R.string.edit_audio)) }, { more = false; model.clearSelection(); model.audioEdit = path })
+                    }
+                    if (com.aveonix.core.FileKinds.of(java.io.File(path).name) == com.aveonix.core.FileKind.VIDEO) {
+                        DropdownMenuItem({ Text(stringResource(R.string.open_in_editor)) }, { more = false; model.clearSelection(); model.videoEdit = path })
+                    }
+                }
+                if (count > 1) DropdownMenuItem({ Text(stringResource(R.string.batch_rename)) }, { more = false; model.renaming = model.selection.sorted() })
+                DropdownMenuItem({ Text(stringResource(R.string.hide)) }, { more = false; model.hideFiles(model.selection.toList()) })
+                DropdownMenuItem({ Text(stringResource(R.string.move_to_vault)) }, { more = false; model.moveToVault(model.selection.toList()) })
+            }
         }
     }
 }
@@ -315,6 +358,7 @@ private fun folderName(model: AveonixViewModel, path: String): String {
     val volume = model.volumes.firstOrNull { it.path == path }
     return when {
         volume == null -> File(path).name
+        volume.usb -> "OTG drive"
         volume.removable -> stringResource(R.string.storage_removable)
         else -> stringResource(R.string.storage_internal)
     }
@@ -326,11 +370,6 @@ private fun Breadcrumbs(model: AveonixViewModel, stack: FolderStack) {
     val state = rememberLazyListState()
     LaunchedEffect(stack.depth) { state.animateScrollToItem(stack.depth - 1) }
     LazyRow(state = state, verticalAlignment = Alignment.CenterVertically) {
-        item {
-            TextButton(onClick = model::up) {
-                Icon(Glyphs.Back, contentDescription = stringResource(R.string.up), modifier = Modifier.size(18.dp))
-            }
-        }
         itemsIndexed(stack.levels) { index, level ->
             TextButton(onClick = { model.jumpTo(index) }, enabled = index < stack.depth - 1) {
                 Text(folderName(model, level.path), maxLines = 1)
@@ -382,6 +421,13 @@ private fun FolderSheet(
                 } else {
                     val entries = model.shown(result.entries)
                     val list = model.scrollState(path)
+                    // Sorted by size, files sit under headings such as "1 – 10 MB".
+                    val bySize = model.sort == SortOrder.LARGEST || model.sort == SortOrder.SMALLEST
+                    val groups = if (bySize) {
+                        entries.groupBy { if (it.isFolder) "" else SizeBands.label(it.size) }.toList()
+                    } else {
+                        listOf("" to entries)
+                    }
                     // Bring the name being typed into view.
                     LaunchedEffect(editing) {
                         val index = when (editing) {
@@ -389,13 +435,23 @@ private fun FolderSheet(
                             is Editing.Rename -> entries.indexOfFirst { it.path == editing.path }
                             null -> -1
                         }
-                        if (index >= 0) list.animateScrollToItem(index)
+                        if (index >= 0) {
+                            // Headings above the row count as items too.
+                            var passed = 0
+                            var headings = 0
+                            for ((heading, group) in groups) {
+                                if (heading.isNotEmpty()) headings++
+                                passed += group.size
+                                if (passed > index) break
+                            }
+                            list.animateScrollToItem(index + if (editing == Editing.NewFolder) 0 else headings)
+                        }
                     }
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(if (model.grid) 3 else 1),
                         state = list,
-                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 240.dp),
-                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
+                        modifier = Modifier.fillMaxSize().fastScroll(list),
                     ) {
                         if (editing == Editing.NewFolder) {
                             item(key = "new-folder", span = { GridItemSpan(maxLineSpan) }) {
@@ -410,7 +466,11 @@ private fun FolderSheet(
                                 )
                             }
                         }
-                        items(entries, key = { it.path }) { entry ->
+                        groups.forEach { (heading, group) ->
+                        if (heading.isNotEmpty()) item(key = "size:$heading", span = { GridItemSpan(maxLineSpan) }) {
+                            Text(heading, Modifier.padding(start = 8.dp, top = 12.dp, bottom = 4.dp), style = MaterialTheme.typography.titleMedium)
+                        }
+                        items(group, key = { it.path }) { entry ->
                             if (model.grid && !(editing is Editing.Rename && editing.path == entry.path)) {
                                 GridCell(
                                     entry, entry.path in model.selection, Modifier.animateItem(),
@@ -441,6 +501,7 @@ private fun FolderSheet(
                             EntryRow(
                                 entry = entry,
                                 selected = entry.path in model.selection,
+                                playing = model.player.current?.path == entry.path,
                                 target = hovered == entry.path,
                                 carried = model.carry?.paths?.contains(entry.path) == true,
                                 modifier = Modifier
@@ -472,6 +533,7 @@ private fun FolderSheet(
                                     }
                                 },
                             )
+                        }
                         }
                     }
                 }

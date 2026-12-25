@@ -1,18 +1,28 @@
 package com.aveonix.app.ui.actions
 
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.Color
+import com.aveonix.app.ui.icons.Glyphs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.text.format.DateFormat
 import android.text.format.Formatter
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -20,39 +30,17 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.aveonix.app.AveonixViewModel
 import com.aveonix.app.R
-import com.aveonix.app.data.openWithAnotherApp
 import com.aveonix.app.ui.screens.Preview
-import com.aveonix.app.ui.screens.Thumb
-import com.aveonix.core.FileKind
 import java.io.File
 import java.util.Date
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun QuickAccess(model: AveonixViewModel) {
     val context = LocalContext.current
-    CollectionPage(model)
+    if (model.collection?.first == R.string.apps) AppsPage(model) else CollectionPage(model)
     Preview(model, fromPage = true)
-    model.reading?.let { path ->
-        val text by produceState("", path) {
-            value = withContext(Dispatchers.IO) {
-                // Only the first part, so a huge log cannot exhaust memory.
-                runCatching {
-                    File(path).reader().use { r ->
-                        val buffer = CharArray(60_000)
-                        String(buffer, 0, r.read(buffer).coerceAtLeast(0))
-                    }
-                }.getOrDefault("")
-            }
-        }
-        Dialog({ model.reading = null }, DialogProperties(usePlatformDefaultWidth = false)) {
-            Surface(Modifier.fillMaxSize()) {
-                Column(Modifier.safeDrawingPadding().padding(12.dp)) {
-                    TextButton({ model.reading = null }) { Text(stringResource(R.string.close)) }
-                    LazyColumn { items(text.lines()) { Text(it, style = MaterialTheme.typography.bodySmall) } }
-                }
-            }
-        }
-    }
+    com.aveonix.app.ui.DocumentViewer(model)
     model.renaming?.let { paths ->
         var base by remember { mutableStateOf("") }
         val names = com.aveonix.core.BatchRename.names(paths.map { File(it).name }, base)
@@ -73,20 +61,29 @@ fun QuickAccess(model: AveonixViewModel) {
     }
     model.details?.let { path ->
         val file = File(path)
-        AlertDialog(
-            onDismissRequest = { model.details = null },
-            title = { Text(file.name) },
-            text = {
+        ModalBottomSheet(onDismissRequest = { model.details = null }) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 20.dp), Arrangement.spacedBy(8.dp)) {
+                val colors = MaterialTheme.colorScheme
+                Text(file.name, style = MaterialTheme.typography.titleMedium, maxLines = 2)
                 val size = if (file.isDirectory) "${file.list()?.size ?: 0} items" else Formatter.formatFileSize(context, file.length())
                 val date = DateFormat.getMediumDateFormat(context).format(Date(file.lastModified()))
-                Text("$size\n$date\n$path")
-            },
-            confirmButton = {
-                TextButton({ model.toggleFavorite(path) }) {
-                    Text(stringResource(if (path in model.favorites) R.string.unfavorite else R.string.favorite))
+                listOf(
+                    R.string.info_size to size,
+                    R.string.info_type to if (file.isDirectory) "Folder" else file.extension.uppercase(),
+                    R.string.info_changed to date,
+                    R.string.info_location to file.parent.orEmpty(),
+                ).forEach { (label, value) ->
+                    Row {
+                        Text(stringResource(label), Modifier.width(88.dp), color = colors.onSurfaceVariant)
+                        Text(value, Modifier.weight(1f))
+                    }
                 }
-            },
-            dismissButton = { TextButton({ model.details = null }) { Text(stringResource(R.string.close)) } },
-        )
+                val liked = path in model.favorites
+                FilledTonalButton({ model.toggleFavorite(path) }, Modifier.fillMaxWidth()) {
+                    Icon(if (liked) Glyphs.StarFilled else Glyphs.Star, null, Modifier.size(18.dp), tint = if (liked) Color(0xFF3B82F6) else colors.onSurface)
+                    Text(stringResource(if (liked) R.string.starred else R.string.favorite), Modifier.padding(start = 8.dp))
+                }
+            }
+        }
     }
 }

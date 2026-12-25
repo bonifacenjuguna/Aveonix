@@ -3,8 +3,6 @@ package com.aveonix.app.ui.actions
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -14,8 +12,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.aveonix.app.AveonixViewModel
 import com.aveonix.app.R
 import com.aveonix.app.ui.theme.LocalReducedMotion
@@ -92,36 +88,4 @@ fun ClashDialog(model: AveonixViewModel) {
         confirmButton = { TextButton({ model.drop(where, false) }) { Text(stringResource(R.string.keep_both)) } },
         dismissButton = { TextButton({ model.drop(where, true) }) { Text(stringResource(R.string.skip)) } },
     )
-}
-
-@Composable
-fun TrashScreen(model: AveonixViewModel) {
-    val entries = model.trash ?: return
-    var sure by remember { mutableStateOf(false) }
-    Dialog(model::closeTrash, DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.safeDrawingPadding().padding(16.dp)) {
-                Text(stringResource(R.string.drawer_trash), style = MaterialTheme.typography.headlineMedium)
-                if (entries.isEmpty()) Text(stringResource(R.string.trash_empty))
-                LazyColumn(Modifier.weight(1f)) {
-                    items(entries, key = { it.box.path }) { entry ->
-                        ListItem(
-                            modifier = Modifier.animateItem(),
-                            headlineContent = { Text(entry.item.name) },
-                            supportingContent = { Text(entry.from.parent.orEmpty()) },
-                            trailingContent = { TextButton({ model.restore(listOf(entry)) }) { Text(stringResource(R.string.restore)) } },
-                        )
-                    }
-                }
-                Row {
-                    TextButton(model::closeTrash) { Text(stringResource(R.string.close)) }
-                    Spacer(Modifier.weight(1f))
-                    if (entries.isNotEmpty()) TextButton({
-                        if (sure) model.purge(entries)
-                        sure = !sure
-                    }) { Text(stringResource(if (sure) R.string.empty_confirm else R.string.empty_trash)) }
-                }
-            }
-        }
-    }
 }

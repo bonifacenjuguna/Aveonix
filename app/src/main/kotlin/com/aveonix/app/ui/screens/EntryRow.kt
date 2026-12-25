@@ -15,9 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,7 +37,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aveonix.app.R
-import com.aveonix.app.ui.icons.Glyphs
+import com.aveonix.app.ui.NowPlayingName
+import com.aveonix.app.ui.SelectMark
+import com.aveonix.app.ui.SelectionWash
 import com.aveonix.app.ui.theme.Motion
 import com.aveonix.app.ui.theme.kindTint
 import com.aveonix.core.FileEntry
@@ -61,6 +61,7 @@ fun EntryRow(
     onClick: (LayoutCoordinates?) -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    playing: Boolean = false,
 ) {
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val colors = MaterialTheme.colorScheme
@@ -71,7 +72,6 @@ fun EntryRow(
         animationSpec = Motion.playful(),
         label = "lift",
     )
-    val badge by animateFloatAsState(if (selected) 1f else 0f, Motion.playful(), label = "badge")
 
     Row(
         modifier
@@ -84,7 +84,7 @@ fun EntryRow(
             }
             .onGloballyPositioned { coordinates = it }
             .clip(shape)
-            .background(if (selected || target) colors.secondaryContainer else Color.Transparent)
+            .background(if (selected) SelectionWash else if (target) colors.secondaryContainer else Color.Transparent)
             .border(2.dp, if (target) colors.primary else Color.Transparent, shape)
             .combinedClickable(
                 onClick = { onClick(coordinates?.takeIf { it.isAttached }) },
@@ -97,28 +97,17 @@ fun EntryRow(
     ) {
         Box(contentAlignment = Alignment.Center) {
             Box(
-                Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(tint.copy(alpha = 0.18f)),
+                Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
                 contentAlignment = Alignment.Center,
             ) {
                 Thumb(entry, Modifier.fillMaxSize())
             }
-            Box(
-                Modifier
-                    .size(52.dp)
-                    .graphicsLayer {
-                        scaleX = badge
-                        scaleY = badge
-                        alpha = badge.coerceIn(0f, 1f)
-                    }
-                    .background(colors.primary, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Glyphs.Check, contentDescription = null, tint = colors.onPrimary)
-            }
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(entry.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (playing) NowPlayingName(entry.name, Modifier.fillMaxWidth())
+            else Text(entry.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            com.aveonix.app.ui.screens.DeviceTag(entry.path)
             Text(
                 details(entry),
                 style = MaterialTheme.typography.bodySmall,
@@ -126,6 +115,7 @@ fun EntryRow(
                 maxLines = 1,
             )
         }
+        if (selected) SelectMark(true)
     }
 }
 

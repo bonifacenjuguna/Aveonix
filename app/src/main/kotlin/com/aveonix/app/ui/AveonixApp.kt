@@ -1,5 +1,6 @@
 package com.aveonix.app.ui
 
+import com.aveonix.app.ui.lock.LockGate
 import android.Manifest
 import android.graphics.Color as AndroidColor
 import android.provider.Settings
@@ -11,9 +12,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -32,9 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -46,11 +42,9 @@ import com.aveonix.app.ui.screens.AccessScreen
 import com.aveonix.app.ui.screens.BrowseScreen
 import com.aveonix.app.ui.screens.HomeScreen
 import com.aveonix.app.ui.screens.ToolsScreen
+import com.aveonix.app.ui.screens.AudioEditorWindow
 import com.aveonix.app.ui.shell.DeckDrawer
-import com.aveonix.app.ui.shell.DeckIntro
 import com.aveonix.app.ui.shell.DrawerContent
-import com.aveonix.app.ui.shell.FloatingBar
-import com.aveonix.app.ui.shell.rememberBarScrollState
 import com.aveonix.app.ui.theme.AveonixTheme
 import com.aveonix.app.ui.theme.LocalReducedMotion
 import com.aveonix.app.ui.theme.Motion
@@ -80,7 +74,7 @@ fun AveonixApp(playIntro: Boolean, model: AveonixViewModel = viewModel()) {
     }
 
     CompositionLocalProvider(LocalReducedMotion provides (model.reduceMotion || systemAnimationsOff)) {
-        AveonixTheme(dark, model.accent) {
+        AveonixTheme(dark, model.themeMode == com.aveonix.app.data.ThemeMode.BLACK) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                 var intro by rememberSaveable { mutableStateOf(playIntro) }
                 var wasDenied by rememberSaveable { mutableStateOf(false) }
@@ -97,12 +91,19 @@ fun AveonixApp(playIntro: Boolean, model: AveonixViewModel = viewModel()) {
                 }
 
                 when (model.hasAccess) {
-                    true -> Shell(model)
+                    true -> {
+                        Shell(model)
+                        Incoming(model)
+                    }
                     false -> AccessRequest(model)
                     null -> Unit
                 }
 
-                if (intro && !LocalReducedMotion.current) DeckIntro(onDone = { intro = false })
+                com.aveonix.app.ui.screens.WatchStorage(model)
+                if (!model.lock.locked) model.audioEdit?.let { AudioEditorWindow(model, it) }
+                if (!model.lock.locked) model.videoEdit?.let { com.aveonix.app.ui.screens.VideoEditorWindow(model, it) { model.videoEdit = null } }
+
+                LockGate(model)
             }
         }
     }
@@ -135,7 +136,6 @@ private fun AccessRequest(model: AveonixViewModel) {
 @Composable
 private fun Shell(model: AveonixViewModel) {
     var drawerOpen by rememberSaveable { mutableStateOf(false) }
-    val barState = rememberBarScrollState()
     val reduced = LocalReducedMotion.current
 
     // Registered in order of priority: the last enabled handler wins.
@@ -148,18 +148,14 @@ private fun Shell(model: AveonixViewModel) {
             DrawerContent(
                 model = model,
                 progress = progress,
-                onOpenVolume = { path ->
-                    model.browse(path)
-                    drawerOpen = false
-                },
+                onClose = { drawerOpen = false },
             )
         },
     ) {
         Box(
             Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .nestedScroll(barState.connection),
+                .background(MaterialTheme.colorScheme.background),
         ) {
             AnimatedContent(
                 targetState = model.tab,
@@ -176,29 +172,14 @@ private fun Shell(model: AveonixViewModel) {
             ) { tab ->
                 when (tab) {
                     Tab.HOME -> HomeScreen(model, onMenu = { drawerOpen = true })
-                    Tab.BROWSE -> BrowseScreen(model, backEnabled = !drawerOpen, onMenu = { drawerOpen = true })
-                    Tab.TOOLS -> ToolsScreen(onMenu = { drawerOpen = true })
+                    Tab.BROWSE -> BrowseScreen(model, backEnabled = !drawerOpen)
+                    Tab.STORAGE -> com.aveonix.app.ui.screens.StorageScreen(model)
+                    Tab.TOOLS -> ToolsScreen(model, onMenu = { drawerOpen = true })
                 }
             }
 
-            // Selection and carry bring their own controls, so the tabs step aside.
             val inTask = model.tab == Tab.BROWSE &&
                 (model.selection.isNotEmpty() || model.carry != null || model.editing != null)
-            AnimatedVisibility(
-                visible = !inTask,
-                enter = slideInVertically(Motion.smooth()) { it } + fadeIn(Motion.smooth()),
-                exit = slideOutVertically(Motion.quick()) { it } + fadeOut(Motion.quick()),
-                modifier = Modifier.align(Alignment.BottomCenter),
-            ) {
-                FloatingBar(
-                    selected = model.tab,
-                    compact = barState.compact,
-                    onSelect = {
-                        barState.expand()
-                        model.select(it)
-                    },
-                )
-            }
 
             OperationOverlay(model, raised = inTask)
         }

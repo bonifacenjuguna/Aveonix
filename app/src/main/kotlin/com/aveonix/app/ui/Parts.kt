@@ -1,0 +1,117 @@
+package com.aveonix.app.ui
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.aveonix.app.ui.icons.Glyphs
+import com.aveonix.app.ui.theme.LocalReducedMotion
+import com.aveonix.core.SortOrder
+import kotlinx.coroutines.delay
+
+/** The one accent: what is playing, what is chosen. */
+@Composable
+fun accentBlue(): Color =
+    if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFF6EA8FF) else Color(0xFF1667D9)
+
+/** Blue-grey laid behind or over anything that is selected. */
+val SelectionWash = Color(0xFF7D97C2).copy(alpha = 0.26f)
+
+/** Sits at the far end of a row, never on the logo. */
+@Composable
+fun SelectMark(on: Boolean, modifier: Modifier = Modifier) {
+    val blue = accentBlue()
+    Box(
+        modifier.padding(12.dp).size(24.dp)
+            .background(if (on) blue else Color.Transparent, CircleShape)
+            .border(2.dp, if (on) blue else MaterialTheme.colorScheme.outline, CircleShape),
+        Alignment.Center,
+    ) {
+        if (on) Icon(Glyphs.Check, null, Modifier.size(15.dp), tint = Color.White)
+    }
+}
+
+/** The name of the song that is playing: blue, gliding slowly from left to right. */
+@Composable
+fun NowPlayingName(text: String, modifier: Modifier = Modifier) {
+    val still = LocalReducedMotion.current
+    val blue = accentBlue()
+    val style = LocalTextStyle.current.copy(fontWeight = FontWeight.SemiBold)
+    if (still) {
+        Text(text, modifier, color = blue, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        return
+    }
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    BoxWithConstraints(modifier.clipToBounds()) {
+        val width = remember(text, style) { measurer.measure(text, style, softWrap = false, maxLines = 1).size.width }
+        val gap = with(density) { 56.dp.roundToPx() }
+        val period = maxOf(constraints.maxWidth, width + gap)
+        val millis = (period / with(density) { 28.dp.toPx() } * 1000).toInt()
+        val shift = remember(text, period) { Animatable(0f) }
+        LaunchedEffect(shift) {
+            delay(1200)
+            shift.animateTo(period.toFloat(), infiniteRepeatable(tween(millis, easing = LinearEasing)))
+        }
+        // Two copies one period apart, so the name re-enters as it leaves.
+        listOf(0, -period).forEach { start ->
+            Text(
+                text,
+                Modifier.wrapContentWidth(Alignment.Start, unbounded = true)
+                    .graphicsLayer { translationX = start + shift.value }
+                    .then(if (start == 0) Modifier else Modifier.clearAndSetSemantics { }),
+                color = blue, style = style, maxLines = 1, softWrap = false,
+            )
+        }
+    }
+}
+
+fun sortLabel(order: SortOrder) = when (order) {
+    SortOrder.NAME_AZ -> "File name (A to Z)"
+    SortOrder.NAME_ZA -> "File name (Z to A)"
+    SortOrder.NEWEST -> "Modified (newest first)"
+    SortOrder.OLDEST -> "Modified (oldest first)"
+    SortOrder.TYPE_AZ -> "Type (A to Z)"
+    SortOrder.TYPE_ZA -> "Type (Z to A)"
+    SortOrder.LARGEST -> "Size (largest first)"
+    SortOrder.SMALLEST -> "Size (smallest first)"
+}
+
+/** The arrows button and its "Sort by" list; the one in use is blue. */
+@Composable
+fun SortButton(labels: List<String>, chosen: Int, pick: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton({ open = true }) { Icon(Glyphs.Sort, "Sort by") }
+        DropdownMenu(open, { open = false }) {
+            Text(
+                "SORT BY", Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            labels.forEachIndexed { i, label ->
+                DropdownMenuItem(
+                    { Text(label, color = if (i == chosen) accentBlue() else MaterialTheme.colorScheme.onSurface) },
+                    { open = false; pick(i) },
+                )
+            }
+        }
+    }
+}

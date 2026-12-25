@@ -1,5 +1,6 @@
 package com.aveonix.app.ui.actions
 
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.foundation.background
@@ -8,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -61,42 +61,30 @@ fun CarryDock(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(32.dp)
+    val shape = RoundedCornerShape(24.dp)
     // Not a Surface: that would clip the stack as it is dragged out.
     CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
         Column(
             modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 16.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp)
                 .onGloballyPositioned { onPlaced(it.boundsInRoot()) }
                 .shadow(12.dp, shape, clip = false)
                 .background(colors.surfaceContainerHigh, shape)
-                .padding(16.dp),
+                .padding(horizontal = 12.dp, vertical = 6.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Stack(carry.paths.size, onDrag, onRelease)
-                Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f)) {
-                    val title = if (carry.move) R.plurals.carry_move else R.plurals.carry_copy
-                    Text(
-                        pluralStringResource(title, carry.paths.size, carry.paths.size),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        stringResource(R.string.carry_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
-                    )
-                }
-            }
-            Row(
-                Modifier.fillMaxWidth().padding(top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+                val title = if (carry.move) R.plurals.carry_move else R.plurals.carry_copy
+                Text(
+                    pluralStringResource(title, carry.paths.size, carry.paths.size),
+                    Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleSmall,
+                )
                 TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) }
-                TextButton(onClick = onNewFolder) { Text(stringResource(R.string.new_folder)) }
-                Button(onClick = onDrop) { Text(stringResource(R.string.action_drop)) }
+            }
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onNewFolder, Modifier.weight(1f)) { Text(stringResource(R.string.new_folder)) }
+                Button(onClick = onDrop, Modifier.weight(1f)) { Text(stringResource(R.string.action_drop)) }
             }
         }
     }
@@ -119,7 +107,7 @@ private fun Stack(count: Int, onDrag: (Offset) -> Unit, onRelease: () -> Unit) {
 
     Box(
         Modifier
-            .size(72.dp)
+            .size(56.dp)
             .onGloballyPositioned { home = it }
             .pointerInput(Unit) {
                 detectDragGestures(

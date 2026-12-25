@@ -1,136 +1,60 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.aveonix.app.ui.shell
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.aveonix.app.R
-import com.aveonix.app.Tab
-import com.aveonix.app.ui.icons.Glyphs
-import com.aveonix.app.ui.theme.Motion
 
-/** Shrinks the bar while content scrolls up and brings it back on the way down. */
-@Stable
-class BarScrollState {
-    var compact by mutableStateOf(false)
-        private set
+class DockItem(val icon: ImageVector, val label: Int, val on: Boolean = false, val click: () -> Unit)
 
-    fun expand() {
-        compact = false
-    }
-
-    val connection = object : NestedScrollConnection {
-        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-            if (available.y < -4f) compact = true
-            if (available.y > 4f) compact = false
-            return Offset.Zero // Only watching; the list keeps the whole scroll.
-        }
-    }
-}
-
+/** Icons only; the chosen one opens out to show its name. */
 @Composable
-fun rememberBarScrollState() = remember { BarScrollState() }
-
-private val ItemWidth = 92.dp
-private val ItemWidthCompact = 60.dp
-
-@Composable
-fun FloatingBar(
-    selected: Tab,
-    compact: Boolean,
-    onSelect: (Tab) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val itemWidth by animateDpAsState(if (compact) ItemWidthCompact else ItemWidth, Motion.smooth(), label = "width")
-    // The leading edge moves faster than the trailing one: stretch, then snap.
-    val target: Dp = ItemWidth * selected.ordinal
-    val fast by animateDpAsState(target, Motion.quick(), label = "lead")
-    val slow by animateDpAsState(target, Motion.smooth(), label = "trail")
-    val scale = itemWidth / ItemWidth
-    val start = minOf(fast, slow) * scale
-    val end = maxOf(fast, slow) * scale + itemWidth
-
-    Surface(
-        modifier = modifier.navigationBarsPadding().padding(bottom = 16.dp),
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shadowElevation = 12.dp,
-    ) {
-        Box(Modifier.padding(6.dp)) {
-            Box(
-                Modifier
-                    .offset(x = start)
-                    .size(width = end - start, height = 52.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.secondaryContainer),
-            )
-            Row {
-                Tab.entries.forEach { tab -> BarItem(tab, tab == selected, compact, itemWidth, onSelect) }
+fun Dock(items: List<DockItem>, modifier: Modifier = Modifier, named: Boolean = true, wrap: Boolean = false) {
+    val colors = MaterialTheme.colorScheme
+    Surface(modifier = modifier.then(if (wrap) Modifier else Modifier.fillMaxWidth()).padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 14.dp), shape = RoundedCornerShape(30.dp), color = colors.surfaceContainerLow, shadowElevation = 0.dp) {
+        if (named) Row(Modifier.padding(horizontal = 6.dp, vertical = 6.dp)) {
+            // Every control says what it does; the active one gets a capsule.
+            items.forEach {
+                Column((if (wrap) Modifier.width(72.dp) else Modifier.weight(1f)).clip(RoundedCornerShape(20.dp)).clickable(onClick = it.click), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.size(52.dp, 30.dp).clip(CircleShape).background(if (it.on) colors.primaryContainer else Color.Transparent), Alignment.Center) {
+                        Icon(it.icon, null, Modifier.size(24.dp), tint = colors.primary)
+                    }
+                    Text(stringResource(it.label), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
-        }
-    }
-}
-
-@Composable
-private fun BarItem(tab: Tab, isSelected: Boolean, compact: Boolean, width: Dp, onSelect: (Tab) -> Unit) {
-    val (icon, labelId) = when (tab) {
-        Tab.HOME -> Glyphs.Home to R.string.tab_home
-        Tab.BROWSE -> Glyphs.Browse to R.string.tab_browse
-        Tab.TOOLS -> Glyphs.Tools to R.string.tab_tools
-    }
-    val label = stringResource(labelId)
-    val tint = if (isSelected) {
-        MaterialTheme.colorScheme.onSecondaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    Row(
-        modifier = Modifier
-            .width(width)
-            .height(52.dp)
-            .clip(CircleShape)
-            .selectable(selected = isSelected, role = Role.Tab) { onSelect(tab) }
-            .semantics { contentDescription = label },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
-    ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
-        AnimatedVisibility(visible = isSelected && !compact) {
-            Row {
-                Spacer(Modifier.width(6.dp))
-                Text(label, color = tint, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        } else Row(Modifier.padding(4.dp), Arrangement.SpaceBetween) {
+            val choosing = items.any { it.on }
+            items.forEach {
+                Row(
+                    (if (it.on && choosing) Modifier.weight(1f) else Modifier).height(54.dp).clip(CircleShape)
+                        .background(if (it.on) colors.primaryContainer else Color.Transparent)
+                        .clickable(onClick = it.click).animateContentSize().padding(horizontal = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+                ) {
+                    Icon(it.icon, stringResource(it.label), Modifier.size(26.dp), tint = colors.primary)
+                    if (it.on) Text(stringResource(it.label), Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge)
+                }
             }
         }
     }

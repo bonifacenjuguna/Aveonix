@@ -30,6 +30,9 @@ data class OpReport(
  */
 object FileOps {
     private const val BUFFER = 256 * 1024
+    private const val TRIES = 3
+    const val PART = ".aveonix-part"
+    const val RENAME = ".aveonix-rename"
 
     fun createFolder(parent: File, name: String): OpReport {
         if (FileNames.problem(name) != null) return failure(OpProblem.BAD_NAME)
@@ -50,7 +53,7 @@ object FileOps {
         if (caseOnly && parent.list()?.contains(newName) == true) return failure(OpProblem.NAME_TAKEN)
         val moved = if (caseOnly) {
             // On shared storage "a" and "A" are one file, so step through a spare name.
-            val spare = FileNames.free(parent, ".aveonix-rename", isFolder = true)
+            val spare = FileNames.free(parent, RENAME, isFolder = true)
             source.renameTo(spare) && renameOrRestore(spare, target, source)
         } else {
             if (target.exists()) return failure(OpProblem.NAME_TAKEN)
@@ -147,7 +150,8 @@ object FileOps {
             }
 
             // Build under a hidden spare name, so a half copy is never mistaken for the file.
-            val spare = FileNames.free(destination, ".aveonix-part", isFolder = true)
+            val spare = FileNames.free(destination, PART, isFolder = true)
+            var reason = OpProblem.FAILED
             val complete = try {
                 copyTree(source, spare, isCancelled) { bytes ->
                     copied += bytes
@@ -158,13 +162,14 @@ object FileOps {
                 deleteTree(spare)
                 return report(cancelled = true)
             } catch (_: IOException) {
+                if (destination.usableSpace < BUFFER) reason = OpProblem.NO_SPACE
                 false
             } catch (_: SecurityException) {
                 false
             }
             if (!complete) {
                 deleteTree(spare)
-                fail(OpProblem.FAILED)
+                fail(reason)
                 continue
             }
             touched += filesUnder(target)
@@ -195,20 +200,44 @@ object FileOps {
             val children = source.listFiles() ?: throw IOException("Cannot read ${source.name}")
             children.forEach { copyTree(it, File(target, it.name), isCancelled, onBytes) }
         } else {
-            source.inputStream().use { input ->
-                target.outputStream().use { output ->
-                    val buffer = ByteArray(BUFFER)
-                    while (true) {
-                        if (isCancelled()) throw CancelledCopy()
-                        val read = input.read(buffer)
-                        if (read < 0) break
-                        output.write(buffer, 0, read)
-                        onBytes(read.toLong())
-                    }
-                }
-            }
+            copyFile(source, target, isCancelled, onBytes)
         }
         target.setLastModified(source.lastModified())
+    }
+
+    /**
+     * Forces the bytes onto the storage and checks the size, because a move deletes the source
+     * next. A passing fault, common on memory cards and USB drives, is tried again.
+     */
+    private fun copyFile(source: File, target: File, isCancelled: () -> Boolean, onBytes: (Long) -> Unit) {
+        var attempt = 0
+        while (true) {
+            var written = 0L
+            try {
+                source.inputStream().use { input ->
+                    target.outputStream().use { output ->
+                        val buffer = ByteArray(BUFFER)
+                        while (true) {
+                            if (isCancelled()) throw CancelledCopy()
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            output.write(buffer, 0, read)
+                            written += read
+                            onBytes(read.toLong())
+                        }
+                        output.fd.sync()
+                    }
+                }
+                if (target.length() != written || source.length() != written) throw IOException("Incomplete copy")
+                return
+            } catch (error: IOException) {
+                onBytes(-written) // Progress must not count the same bytes twice.
+                target.delete()
+                val room = target.parentFile?.usableSpace ?: 0L
+                if (++attempt >= TRIES || !source.isFile || room < source.length()) throw error
+                Thread.sleep(250L * attempt)
+            }
+        }
     }
 
     private fun deleteTree(

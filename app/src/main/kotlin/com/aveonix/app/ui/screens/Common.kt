@@ -26,16 +26,16 @@ import com.aveonix.app.R
 import com.aveonix.app.ui.icons.Glyphs
 
 /** Room for the floating bar under scrolling content. */
-val ListPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 120.dp)
+val ListPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp)
 
 @Composable
-fun ScreenHeader(title: String, onMenu: () -> Unit, subtitle: String? = null) {
+fun ScreenHeader(title: String, onMenu: () -> Unit, subtitle: String? = null, back: Boolean = false) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 4.dp),
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onMenu) {
-            Icon(Glyphs.Menu, contentDescription = stringResource(R.string.open_menu))
+            Icon(if (back) Glyphs.Back else Glyphs.Menu, contentDescription = if (back) "Back" else stringResource(R.string.open_menu))
         }
         Column(Modifier.padding(start = 8.dp)) {
             Text(

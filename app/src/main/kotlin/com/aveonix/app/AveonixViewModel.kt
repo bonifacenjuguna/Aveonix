@@ -10,16 +10,21 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import com.aveonix.app.data.AppStats
 import com.aveonix.app.data.Preferences
+import com.aveonix.app.ui.actions.AudioPage
 import com.aveonix.app.data.StorageAccess
 import com.aveonix.app.data.StorageVolumes
 import com.aveonix.app.data.ThemeMode
 import com.aveonix.app.data.Volume
+import com.aveonix.core.Hidden
 import com.aveonix.core.FileNames
 import com.aveonix.core.FileOps
 import com.aveonix.core.FolderReader
 import com.aveonix.core.NameProblem
 import com.aveonix.core.OpProblem
+import com.aveonix.core.OpJournal
+import com.aveonix.core.Recovery
 import com.aveonix.core.OpReport
 import com.aveonix.core.FolderResult
 import com.aveonix.core.FolderStack
@@ -32,7 +37,8 @@ import kotlinx.coroutines.ensureActive
 import com.aveonix.core.Arrange
 import com.aveonix.core.BatchRename
 import com.aveonix.core.FileKinds
-import com.aveonix.core.SortBy
+import com.aveonix.core.SortOrder
+import com.aveonix.core.Zips
 import com.aveonix.core.FileEntry
 import com.aveonix.core.FileKind
 import kotlinx.coroutines.launch
@@ -40,7 +46,15 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
-enum class Tab { HOME, BROWSE, TOOLS }
+enum class Tab { HOME, BROWSE, TOOLS, STORAGE }
+
+/** Pages inside Storage; null is the overview. */
+enum class StoragePage { RECLAIM, DUPLICATES, CLEAN_UP }
+
+/** [count] items left the Trash; [failed] stayed. */
+data class TrashDone(val count: Int, val bytes: Long, val restored: Boolean, val failed: Int)
+
+enum class VaultPage { OPEN, RESET }
 
 enum class OpKind { COPY, MOVE, DELETE }
 
@@ -57,15 +71,18 @@ data class Busy(val kind: OpKind, val fraction: Float)
 
 sealed interface Notice {
     data class Text(val message: Int) : Notice
+    data class Plain(val message: String) : Notice
     data class Finished(val kind: OpKind, val report: OpReport, val undo: (() -> Unit)? = null) : Notice
 }
 
 enum class Category(val title: Int, val kind: FileKind) {
+    DOWNLOADS(R.string.place_downloads, FileKind.ARCHIVE),
     IMAGES(R.string.only_images, FileKind.IMAGE),
     VIDEOS(R.string.only_videos, FileKind.VIDEO),
     AUDIO(R.string.only_audio, FileKind.AUDIO),
     DOCUMENTS(R.string.only_docs, FileKind.DOCUMENT),
-    DOWNLOADS(R.string.place_downloads, FileKind.ARCHIVE),
+    APPS(R.string.apps, FileKind.APP),
+    ARCHIVES(R.string.archives, FileKind.ARCHIVE),
     OTHERS(R.string.others, FileKind.OTHER),
 }
 
@@ -75,6 +92,34 @@ class AveonixViewModel(
 ) : AndroidViewModel(application) {
 
     private val preferences = Preferences(application)
+    val lock = AppLock(application)
+
+    private val journal = OpJournal(File(application.filesDir, "operations"))
+
+    init {
+        repairInterrupted()
+    }
+
+    /** Cleans up after a copy or rename that Android cut off. */
+    private fun repairInterrupted() {
+        // Listed at once, so nothing started from now on can be mistaken for a leftover.
+        val folders = journal.interrupted().filter { File(it).isDirectory }
+        val broken = folders.flatMap { Recovery.leftovers(File(it)) }
+        viewModelScope.launch {
+            val repaired = withContext(Dispatchers.IO) { broken.count { Recovery.repair(it) } }
+            folders.filter { Recovery.leftovers(File(it)).isEmpty() }.forEach(journal::forget)
+            if (repaired > 0) show(R.string.repaired)
+        }
+    }
+
+    private fun <T> journaled(folder: String, work: () -> T): T {
+        journal.begin(folder)
+        try {
+            return work()
+        } finally {
+            journal.end(folder)
+        }
+    }
 
     var themeMode by mutableStateOf(preferences.themeMode)
         private set
@@ -109,11 +154,16 @@ class AveonixViewModel(
         hasAccess = granted
         if (!granted) return
         revision++
+        measureApps()
         viewModelScope.launch {
             volumes = withContext(Dispatchers.IO) { StorageVolumes.list(getApplication()) }
-            val open = stack ?: volumes.firstOrNull()?.let { FolderStack.at(it.path) } ?: return@launch
+            sweepTrash()
+            val open = stack?.takeIf { File(it.current.path).exists() } ?: volumes.firstOrNull()?.let { FolderStack.at(it.path) } ?: return@launch
             updateStack(open)
             load(open.current.path)
+            // Read ahead, so Home, the category pages and storage roots are ready before they are opened.
+            volumes.filter { it.path != open.current.path }.forEach { load(it.path) }
+            countCategories()
         }
     }
 
@@ -144,10 +194,30 @@ class AveonixViewModel(
 
     var query by mutableStateOf("")
         private set
-    var sort by mutableStateOf(SortBy.NAME)
+    private val choices = application.getSharedPreferences("choices", 0)
+    private var sortState by mutableStateOf(SortOrder.entries.getOrElse(choices.getInt("sort_order", 0)) { SortOrder.NAME_AZ })
+    var sort: SortOrder
+        get() = sortState
+        set(value) {
+            sortState = value
+            choices.edit().putInt("sort_order", value.ordinal).apply()
+        }
     var only by mutableStateOf<FileKind?>(null)
-    var grid by mutableStateOf(false)
-    var preview by mutableStateOf<Pair<List<FileEntry>, Int>?>(null)
+    private var gridState by mutableStateOf(choices.getBoolean("grid", false))
+    var grid: Boolean
+        get() = gridState
+        set(value) {
+            gridState = value
+            choices.edit().putBoolean("grid", value).apply()
+        }
+    private var previewing by mutableStateOf<Pair<List<FileEntry>, Int>?>(null)
+    /** Videos go to the video player; everything else opens in the preview. */
+    var preview: Pair<List<FileEntry>, Int>?
+        get() = previewing
+        set(value) {
+            if (value?.first?.getOrNull(value.second)?.kind == FileKind.VIDEO) video.open(value.first, value.second)
+            else previewing = value
+        }
     private var found by mutableStateOf(emptyList<FileEntry>())
     private var searching: Job? = null
 
@@ -178,10 +248,41 @@ class AveonixViewModel(
     var favorites by mutableStateOf(preferences.favorites)
         private set
     var details by mutableStateOf<String?>(null)
+    var document by mutableStateOf<String?>(null)
+
+    fun hideFiles(paths: List<String>) {
+        clearSelection()
+        viewModelScope.launch {
+            var failed = false
+            val touched = withContext(Dispatchers.IO) {
+                paths.flatMap { path ->
+                    val file = File(path)
+                    val files = file.walkTopDown().filter { it.isFile }.map { it.path }.toList()
+                    val root = volumes.firstOrNull { path.startsWith(it.path + "/") }
+                    val done = root != null && Hidden.put(file, File(root.path)) != null
+                    if (!done) failed = true
+                    if (done) files else emptyList()
+                }
+            }
+            changed(OpReport(touched = touched))
+            if (failed) show(R.string.hide_failed)
+        }
+    }
+
+    fun unhide(entry: Trashed, then: () -> Unit) {
+        viewModelScope.launch {
+            val back = withContext(Dispatchers.IO) { Hidden.restore(entry) }
+            if (back == null) show(R.string.hide_failed)
+            else changed(OpReport(touched = withContext(Dispatchers.IO) { back.walkTopDown().filter { it.isFile }.map { it.path }.toList() }))
+            then()
+        }
+    }
+    /** A file another app asked us to open. */
+    var incoming by mutableStateOf<android.net.Uri?>(null)
     /** A title and the files under it: favorites or recent. */
     var collection by mutableStateOf<Pair<Int, List<FileEntry>>?>(null)
 
-    private fun entry(f: File) =
+    fun entry(f: File) =
         FileEntry(f.name, f.path, f.isDirectory, if (f.isFile) f.length() else 0L, f.lastModified(), f.list()?.size)
 
     fun chooseShowHidden(show: Boolean) {
@@ -204,25 +305,37 @@ class AveonixViewModel(
         }
     }
 
-    fun openRecent() {
-        viewModelScope.launch {
-            val list = withContext(Dispatchers.IO) {
-                volumes.asSequence()
-                    .flatMap { v -> File(v.path).walkTopDown().onEnter { !it.name.startsWith('.') && it.name != "Android" } }
-                    .filter { it.isFile && !it.name.startsWith('.') }
-                    .map { it to it.lastModified() }
-                    .sortedByDescending { it.second }
-                    .take(50)
-                    .map { entry(it.first) }
-                    .toList()
-            }
-            pageLoading = false
-            collection = R.string.recent to list
-        }
-    }
-
     var counts by mutableStateOf(emptyMap<Category, Int>())
         private set
+
+    private val snapshot = getApplication<android.app.Application>().getSharedPreferences("home", 0)
+    // Last scan's sizes, so Home is filled the moment it opens.
+    var sizes by mutableStateOf(Category.entries.filter { snapshot.contains(it.name) }.associateWith { snapshot.getLong(it.name, 0L) })
+        private set
+    var recents by mutableStateOf(emptyList<FileEntry>())
+        private set
+    /** The newest few of each category, for the Home previews. */
+    var latest by mutableStateOf(emptyMap<Category, List<FileEntry>>())
+        private set
+
+    /** Every file, newest first, with the search field already open. */
+    fun openSearch() {
+        opening?.cancel()
+        collection = R.string.find to emptyList()
+        pageLoading = true
+        opening = viewModelScope.launch {
+            if (index == null) {
+                if (scan?.isActive != true) countCategories()
+                scan?.join()
+            }
+            val list = withContext(Dispatchers.IO) {
+                index.orEmpty().filterKeys { it != Category.DOWNLOADS }.values.flatten()
+                    .filter { it.exists() }.map(::entry)
+            }
+            if (collection?.first == R.string.find) collection = R.string.find to list
+            pageLoading = false
+        }
+    }
 
     private fun files() = volumes.asSequence()
         .flatMap { v -> File(v.path).walkTopDown().onEnter { !it.name.startsWith('.') && it.name != "Android" } }
@@ -232,7 +345,7 @@ class AveonixViewModel(
         val kind = FileKinds.of(file.name)
         return when (category) {
             Category.DOWNLOADS -> file.path.contains("/Download/")
-            Category.OTHERS -> kind == FileKind.ARCHIVE || kind == FileKind.APP || kind == FileKind.OTHER
+            Category.OTHERS -> kind == FileKind.OTHER
             else -> kind == category.kind
         }
     }
@@ -244,20 +357,38 @@ class AveonixViewModel(
         private set
     private var opening: Job? = null
 
+    private val libraryFile = File(application.filesDir, "library.txt")
+
+    private fun group(all: List<File>) = Category.entries.associateWith { c -> all.filter { matches(it, c) } }
+
+    private suspend fun publish(built: Map<Category, List<File>>) {
+        val newest = withContext(Dispatchers.IO) { built.mapValues { it.value.take(12).map(::entry) } }
+        latest = newest
+        recents = newest.values.flatten().distinctBy { it.path }.sortedByDescending { it.modified }.take(12)
+        index = built
+        counts = built.mapValues { it.value.size }
+        // An open category page follows the new scan.
+        val open = Category.entries.firstOrNull { it.title == collection?.first }
+        if (open != null && !pageLoading) {
+            val list = withContext(Dispatchers.IO) { built[open].orEmpty().take(3000).map(::entry) }
+            if (collection?.first == open.title) collection = open.title to list
+        }
+    }
+
     fun countCategories() {
+        if (volumes.isEmpty()) return
         scan?.cancel()
         scan = viewModelScope.launch {
-            val built = withContext(Dispatchers.IO) {
-                val lists = Category.entries.associateWith { mutableListOf<Pair<File, Long>>() }
-                files().forEach { f ->
-                    ensureActive()
-                    val time = f.lastModified()
-                    Category.entries.forEach { if (matches(f, it)) lists.getValue(it) += f to time }
-                }
-                lists.mapValues { list -> list.value.sortedByDescending { it.second }.map { it.first } }
+            val all = withContext(Dispatchers.IO) {
+                files().onEach { ensureActive() }.map { it to it.lastModified() }.toList()
+                    .sortedByDescending { it.second }.map { it.first }
             }
-            index = built
-            counts = built.mapValues { it.value.size }
+            val built = withContext(Dispatchers.IO) { group(all) }
+            publish(built)
+            val bytes = withContext(Dispatchers.IO) { built.mapValues { list -> list.value.sumOf { it.length() } } }
+            sizes = bytes
+            snapshot.edit().apply { bytes.forEach { putLong(it.key.name, it.value) } }.apply()
+            withContext(Dispatchers.IO) { runCatching { libraryFile.writeText(all.joinToString("\n") { it.path }) } }
         }
     }
 
@@ -276,8 +407,13 @@ class AveonixViewModel(
         }
     }
 
-    val player = Player(application)
-    override fun onCleared() = player.stop()
+    val player = Player.get(application)
+    val video = VideoSession(application, player)
+    var playerFull by mutableStateOf(false)
+    /** The song open in the audio editor. */
+    var audioEdit by mutableStateOf<String?>(null)
+    var videoEdit by mutableStateOf<String?>(null)
+    var audioPage by mutableStateOf<AudioPage?>(null)
 
     var renaming by mutableStateOf<List<String>?>(null)
 
@@ -289,7 +425,9 @@ class AveonixViewModel(
         viewModelScope.launch {
             val reports = withContext(Dispatchers.IO) {
                 val names = BatchRename.names(paths.map { File(it).name }, base)
-                paths.zip(names).map { (path, name) -> FileOps.rename(File(path), name) }
+                paths.zip(names).map { (path, name) ->
+                    journaled(File(path).parent.orEmpty()) { FileOps.rename(File(path), name) }
+                }
             }
             // A taken name is left alone, never overwritten.
             val failed = reports.count { it.problem != null }
@@ -298,15 +436,8 @@ class AveonixViewModel(
         }
     }
 
-    var accent by mutableStateOf(preferences.accent)
-        private set
-    fun chooseAccent(index: Int) {
-        accent = index
-        preferences.accent = index
-    }
 
     /** The text file being previewed. */
-    var reading by mutableStateOf<String?>(null)
 
     fun toggle(path: String) {
         selection = if (path in selection) selection - path else selection + path
@@ -346,17 +477,71 @@ class AveonixViewModel(
     var trash by mutableStateOf<List<Trashed>?>(null)
         private set
 
+    var trashOn by mutableStateOf(preferences.trashOn)
+        private set
+    var trashDays by mutableStateOf(preferences.trashDays)
+        private set
+    /** What the last restore or removal achieved, for the Trash screen to announce. */
+    var trashDone by mutableStateOf<TrashDone?>(null)
+
     private fun allTrash() = volumes.flatMap { Trash.list(File(it.path)) }
-    fun openTrash() {
-        viewModelScope.launch { trash = withContext(Dispatchers.IO) { allTrash() } }
+    private fun sized() = allTrash().map { e -> e.copy(size = e.item.walkTopDown().filter { it.isFile }.sumOf { it.length() }) }
+        .sortedByDescending { it.at }
+
+    /** Removes what has run out of time. Runs when the app or the Trash is opened. */
+    private fun sweepTrash() {
+        if (busy != null) return
+        val days = trashDays
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                val now = System.currentTimeMillis()
+                val old = allTrash().filter { Trash.expired(it, days, now) }
+                if (old.isNotEmpty()) FileOps.delete(old.map { it.box })
+            }
+            if (trash != null) trash = withContext(Dispatchers.IO) { sized() }
+        }
     }
-    fun closeTrash() { trash = null }
+
+    fun openTrash() {
+        viewModelScope.launch {
+            val days = trashDays
+            trash = withContext(Dispatchers.IO) {
+                val now = System.currentTimeMillis()
+                val (old, kept) = sized().partition { Trash.expired(it, days, now) }
+                if (old.isNotEmpty() && busy == null) FileOps.delete(old.map { it.box })
+                kept
+            }
+        }
+    }
+    fun closeTrash() {
+        trash = null
+        trashDone = null
+    }
+
+    fun chooseTrash(on: Boolean, days: Int) {
+        preferences.trashOn = on
+        preferences.trashDays = days
+        trashOn = on
+        trashDays = preferences.trashDays
+        sweepTrash()
+    }
+
+    fun keepLonger(entries: List<Trashed>) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { entries.forEach { Trash.stamp(it.box) } }
+            if (trash != null) openTrash()
+        }
+    }
 
     fun restore(entries: List<Trashed>) {
         if (busy != null) return
         viewModelScope.launch {
             val back = withContext(Dispatchers.IO) { entries.mapNotNull { Trash.restore(it) } }
             notice = Notice.Text(if (back.size == entries.size) R.string.restored else R.string.problem_failed)
+            if (trash != null) {
+                val gone = entries.filter { !it.box.exists() }
+                trashDone = TrashDone(gone.size, gone.sumOf { it.size }, true, entries.size - gone.size)
+            }
             changed(OpReport(touched = back.flatMap { f -> f.walkTopDown().filter { it.isFile }.map { it.path }.toList() }))
             if (trash != null) openTrash()
         }
@@ -364,7 +549,10 @@ class AveonixViewModel(
 
     fun purge(entries: List<Trashed>) {
         if (busy != null) return
-        perform(OpKind.DELETE) { cancelled, progress ->
+        perform(OpKind.DELETE, onDone = {
+            val gone = entries.filter { !it.box.exists() }
+            trashDone = TrashDone(gone.size, gone.sumOf { it.size }, false, entries.size - gone.size)
+        }) { cancelled, progress ->
             FileOps.delete(entries.map { it.box }, cancelled) { i, n -> progress(i / n.toFloat()) }
         }
     }
@@ -381,7 +569,7 @@ class AveonixViewModel(
                     done++
                     touched += listOf(old, new)
                 } else {
-                    val r = FileOps.transfer(listOf(from), to.parentFile!!, true, cancelled)
+                    val r = journaled(to.parent.orEmpty()) { FileOps.transfer(listOf(from), to.parentFile!!, true, cancelled) }
                     done += r.done
                     failed += r.failed
                     touched += r.touched
@@ -416,14 +604,92 @@ class AveonixViewModel(
             if (report.done == 0 && report.problem == OpProblem.INTO_ITSELF) carry = held
         }) { cancelled, progress ->
             var percent = -1
-            FileOps.transfer(held.paths.map(::File), File(destination), held.move, cancelled) { copied, total ->
-                val now = if (total > 0) (copied * 100 / total).toInt() else 0
-                if (now != percent) {
-                    percent = now
-                    progress(now / 100f)
+            journaled(destination) {
+                FileOps.transfer(held.paths.map(::File), File(destination), held.move, cancelled) { copied, total ->
+                    val now = if (total > 0) (copied * 100 / total).toInt() else 0
+                    if (now != percent) {
+                        percent = now
+                        progress(now / 100f)
+                    }
                 }
             }
         }
+    }
+
+    /** The file whose compact window is open. */
+    var quick by mutableStateOf<String?>(null)
+    var usageAllowed by mutableStateOf(false)
+        private set
+    /** Installed apps with their data; null without Usage access. */
+    var appBytes by mutableStateOf<Long?>(null)
+        private set
+    private var measuring: Job? = null
+
+    /** Separate from the file scan, so a newly granted switch shows at once. */
+    private fun measureApps() {
+        usageAllowed = AppStats.allowed(getApplication())
+        measuring?.cancel()
+        if (!usageAllowed) {
+            appBytes = null
+            return
+        }
+        measuring = viewModelScope.launch {
+            appBytes = withContext(Dispatchers.IO) { AppStats.totalBytes(getApplication()) }
+        }
+    }
+
+    var storagePage by mutableStateOf<StoragePage?>(null)
+
+    var vaultPage by mutableStateOf<VaultPage?>(null)
+
+    val vault = VaultController(application, viewModelScope) { message, touched ->
+        touched.filter { it in favorites && !File(it).exists() }.forEach { toggleFavorite(it) }
+        notice = Notice.Plain(message)
+        changed(OpReport(touched = touched))
+    }
+
+    /** Every "Move to vault" comes here. The vault asks for its password first. */
+    fun moveToVault(paths: List<String>) {
+        if (paths.isEmpty()) return
+        fun leaving(path: String) = paths.any { path == it || path.startsWith("$it/") }
+        preview = null
+        quick = null
+        if (video.current?.path?.let(::leaving) == true) video.close()
+        if (player.current?.path?.let(::leaving) == true) player.stop()
+        clearSelection()
+        vaultPage = VaultPage.OPEN
+        vault.queue(paths)
+    }
+
+    /** The ZIP whose contents are on screen. */
+    var archive by mutableStateOf<String?>(null)
+
+    fun extract(path: String) {
+        if (busy != null) return
+        val flag = AtomicBoolean(false)
+        cancelFlag = flag
+        paused = false
+        pauseFlag.set(false)
+        busy = Busy(OpKind.COPY, 0f)
+        viewModelScope.launch {
+            val made = withContext(Dispatchers.IO) {
+                runCatching {
+                    Zips.extract(File(path), {
+                        while (pauseFlag.get() && !flag.get()) Thread.sleep(80)
+                        flag.get()
+                    }, { busy = Busy(OpKind.COPY, it) })
+                }
+            }
+            busy = null
+            if (!flag.get()) show(if (made.isSuccess) R.string.extracted else R.string.extract_failed)
+            changed(OpReport(touched = made.getOrNull().orEmpty().map { it.path }))
+        }
+    }
+
+    /** Lets a result list use the same delete sheet, Trash and undo as Browse. */
+    fun askDelete(paths: Set<String>) {
+        selection = paths
+        askDelete()
     }
 
     fun askDelete() {
@@ -440,11 +706,22 @@ class AveonixViewModel(
         val roots = volumes.map { it.path }
         clearSelection()
         val binned = mutableListOf<Trashed>()
-        perform(OpKind.DELETE, undo = { restore(binned.toList()) }) { cancelled, progress ->
+        val keep = trashOn
+        val back: (() -> Unit)? = if (keep) ({ restore(binned.toList()) }) else null
+        perform(OpKind.DELETE, undo = back) { cancelled, progress ->
             val touched = mutableListOf<String>()
             var failed = 0
+            var removed = 0
             for ((i, target) in targets.withIndex()) {
                 if (cancelled()) break
+                if (!keep) {
+                    val report = FileOps.delete(listOf(target), cancelled)
+                    removed += report.done
+                    failed += report.failed
+                    touched += report.touched
+                    progress((i + 1f) / targets.size)
+                    continue
+                }
                 val files = target.walkTopDown().filter { it.isFile }.map { it.path }.toList()
                 val root = roots.firstOrNull { target.path.startsWith(it + "/") }
                 val entry = root?.let { Trash.put(target, File(it)) }
@@ -454,7 +731,7 @@ class AveonixViewModel(
                 }
                 progress((i + 1f) / targets.size)
             }
-            OpReport(done = binned.size, failed = failed, touched = touched, cancelled = cancelled())
+            OpReport(done = binned.size + removed, failed = failed, touched = touched, cancelled = cancelled())
         }
         burst++
     }
@@ -500,13 +777,15 @@ class AveonixViewModel(
             val report = withContext(Dispatchers.IO) {
                 when (current) {
                     Editing.NewFolder -> FileOps.createFolder(File(folder), typed)
-                    is Editing.Rename -> FileOps.rename(File(current.path), typed)
+                    is Editing.Rename -> journaled(folder) { FileOps.rename(File(current.path), typed) }
                 }
             }
             when (report.problem) {
                 null -> {
                     stopEditing()
                     changed(report)
+                    // While copying or moving, step into the new folder.
+                    if (current == Editing.NewFolder && carry != null) openFolder(File(folder, typed).path, 0f, 0f)
                 }
                 OpProblem.NAME_TAKEN -> editError = R.string.problem_taken
                 else -> {
@@ -585,6 +864,7 @@ class AveonixViewModel(
 
     fun select(newTab: Tab) {
         leaveModes()
+        storagePage = null
         tab = newTab
         saved[KEY_TAB] = newTab.ordinal
     }
@@ -632,6 +912,7 @@ class AveonixViewModel(
     fun chooseTheme(mode: ThemeMode) {
         themeMode = mode
         preferences.themeMode = mode
+        player.restyle()
     }
 
     fun chooseReduceMotion(reduce: Boolean) {
@@ -648,6 +929,18 @@ class AveonixViewModel(
         val paths = saved.get<ArrayList<String>>(KEY_PATHS).orEmpty()
         return if (paths.isEmpty()) null else FolderStack(paths.map { FolderStack.Level(it) })
     }
+
+    /** The last scan is shown at once; a new one then catches up quietly. Must stay below the properties it fills. */
+    init {
+        viewModelScope.launch {
+            val built = withContext(Dispatchers.IO) {
+                runCatching { group(libraryFile.readLines().map(::File).filter { it.isFile }) }.getOrNull()
+            }
+            if (built != null && index == null) publish(built)
+        }
+    }
+
+    override fun onCleared() = video.close()
 
     private companion object {
         const val KEY_TAB = "tab"

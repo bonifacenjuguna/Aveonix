@@ -32,9 +32,18 @@ tasks.register("projectChecks") {
 
         // 2. Privacy: no permission arrives unnoticed.
         val allowed = setOf(
+            "android.permission.FOREGROUND_SERVICE",
+            "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
             "android.permission.MANAGE_EXTERNAL_STORAGE",
             "android.permission.READ_EXTERNAL_STORAGE",
+            "android.permission.USE_BIOMETRIC",
             "android.permission.WRITE_EXTERNAL_STORAGE",
+            "android.permission.QUERY_ALL_PACKAGES",
+            // Voiceover in the video editor; asked for only when Record is tapped.
+            "android.permission.RECORD_AUDIO",
+            "android.permission.PACKAGE_USAGE_STATS",
+            "android.permission.REQUEST_DELETE_PACKAGES",
+            "android.permission.REQUEST_INSTALL_PACKAGES",
         )
         Regex("<uses-permission[^>]*?android:name=\"([^\"]+)\"")
             .findAll(read("app/src/main/AndroidManifest.xml"))
@@ -52,7 +61,8 @@ tasks.register("projectChecks") {
             if (file.name != "Motion.kt" && Regex("\\bspring\\(").containsMatchIn(text)) {
                 problems += "Use one of the three springs in Motion.kt: ${name(file)}"
             }
-            if (text.codePoints().anyMatch { it in 0x1F000..0x1FAFF || it in 0x2600..0x27BF }) {
+            // The photo editor's stickers are emoji on purpose.
+            if (file.name != "ImageEditor.kt" && text.codePoints().anyMatch { it in 0x1F000..0x1FAFF || it in 0x2600..0x27BF }) {
                 problems += "Emoji or symbol icon in ${name(file)}"
             }
             if (Regex("\\b(TODO|FIXME)\\b").containsMatchIn(text)) {

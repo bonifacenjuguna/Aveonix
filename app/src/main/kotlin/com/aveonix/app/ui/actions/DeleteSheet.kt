@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -23,7 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,22 +48,20 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aveonix.app.AveonixViewModel
 import com.aveonix.app.R
 import com.aveonix.app.ui.theme.Motion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.io.File
 
 private const val HOLD_MILLIS = 900
 
-/** Delete is permanent until 0.3, so it asks, shows what goes and needs a held press. */
+/** A floating card: it asks, shows what goes and needs a held press. */
 @Composable
 fun DeleteSheet(model: AveonixViewModel) {
-    var names by remember { mutableStateOf(emptyList<String>()) }
-    if (model.confirmingDelete) names = model.selection.map { File(it).name }
+    var paths by remember { mutableStateOf(emptyList<String>()) }
+    if (model.confirmingDelete) paths = model.selection.toList()
 
     AnimatedVisibility(model.confirmingDelete, enter = fadeIn(Motion.quick()), exit = fadeOut(Motion.quick())) {
         Box(
@@ -78,28 +78,25 @@ fun DeleteSheet(model: AveonixViewModel) {
             exit = slideOutVertically(Motion.smooth()) { it },
         ) {
             Surface(
-                // Swallows taps so that touching the sheet does not close it.
-                modifier = Modifier.fillMaxWidth().pointerInput(Unit) { detectTapGestures { } },
-                shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
+                // Swallows taps so that touching the card does not close it.
+                modifier = Modifier.navigationBarsPadding().padding(12.dp).fillMaxWidth()
+                    .pointerInput(Unit) { detectTapGestures { } },
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shadowElevation = 16.dp,
             ) {
-                Column(
-                    Modifier.navigationBarsPadding().padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        pluralStringResource(R.plurals.delete_title, names.size, names.size),
-                        style = MaterialTheme.typography.headlineSmall,
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    DeleteSummary(
+                        pluralStringResource(if (model.trashOn) R.plurals.delete_title else R.plurals.delete_forever_title, paths.size, paths.size),
+                        paths,
+                        stringResource(if (model.trashOn) R.string.delete_body else R.string.delete_forever_body),
+                        !model.trashOn,
                     )
-                    names.take(3).forEach { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    if (names.size > 3) Text(stringResource(R.string.and_more, names.size - 3))
-                    Text(
-                        stringResource(R.string.delete_body),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    HoldButton(stringResource(R.string.delete_hold), onDone = model::delete)
-                    TextButton(onClick = model::keepAfterAll, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.action_cancel))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FilledTonalButton(model::keepAfterAll, Modifier.weight(1f).height(54.dp)) {
+                            Text(stringResource(R.string.action_cancel))
+                        }
+                        HoldButton(stringResource(R.string.delete_hold), Modifier.weight(1.4f), model::delete)
                     }
                 }
             }
@@ -109,17 +106,15 @@ fun DeleteSheet(model: AveonixViewModel) {
 
 /** Fills while pressed; letting go early does nothing. A screen reader activates it directly. */
 @Composable
-private fun HoldButton(label: String, onDone: () -> Unit) {
+fun HoldButton(label: String, modifier: Modifier, onDone: () -> Unit) {
     val done by rememberUpdatedState(onDone)
     val fill = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val colors = MaterialTheme.colorScheme
     Box(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp)
-            .heightIn(min = 60.dp)
+        modifier
+            .heightIn(min = 54.dp)
             .clip(CircleShape)
             .background(colors.errorContainer)
             .drawBehind { drawRect(colors.error, size = Size(size.width * fill.value, size.height)) }
@@ -149,6 +144,6 @@ private fun HoldButton(label: String, onDone: () -> Unit) {
             },
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = MaterialTheme.typography.titleMedium, color = colors.onErrorContainer)
+        Text(label, style = MaterialTheme.typography.titleMedium, color = if (fill.value > 0.5f) colors.onError else colors.onErrorContainer, maxLines = 1)
     }
 }

@@ -2,7 +2,7 @@
 
 **Manage, access and experience your files.** An Android file manager and multimedia app, built one small version at a time.
 
-Current version: 1.1.1 · File operations
+Current version: 1.41.0 · File operations
 
 ## What works today
 
@@ -11,12 +11,12 @@ Current version: 1.1.1 · File operations
 - Copy and move: drag the carry stack onto a folder, or open one and press Drop here
 - New folder and rename, typed in place
 - Share files to other apps
-- Delete with a held press (permanent until the trash arrives in 0.3)
+- Delete with a held press (goes to the trash)
 - Light, black (AMOLED) and system themes, reduce motion
 
 **Safety:** nothing is ever overwritten; taken names get a number. A move removes the original only after the copy is complete. Keep Aveonix open during long copies.
 
-Not yet: trash, undo, search and previews. See [ROADMAP.md](ROADMAP.md).
+Also: trash and undo, search, previews, and an audio player with playlists and an equalizer. See [ROADMAP.md](ROADMAP.md).
 
 ## Get it on your phone
 

@@ -1,7 +1,7 @@
 AVEONIX - NEW CHAT PROMPT
 Paste this whole file into a new chat and attach the latest project zip.
-Current version: 1.1.1
-Updated: 2026-12-24
+Current version: 1.41.0
+Updated: 2026-12-25
 
 ------------------------------------------------------------
 PROMPT
@@ -12,15 +12,17 @@ You are continuing Aveonix, my Android file manager and multimedia app
 Read first: docs/HANDOFF.md, docs/PRODUCT.md, docs/ARCHITECTURE.md,
 ROADMAP.md, CHANGELOG.md.
 
-Where we are: 1.0.0 runs on my phone. 1.1.0 (collection pages, shared scan,
-audio player) is written but NOT compiled. Ask for the build result first.
-Open in 1.1: background playback notification, playlists, history, equalizer,
-amplification, sleep timer. Older: folder deck sheets, two panes, USB OTG,
-storage-full handling, transfer foreground service, tests, multi-device testing.
+1.37.0 builds on the owner's PC. 1.38.0 (photo editor) runs on the phone. 1.40.0 (audio editor, adjustable shapes) and 1.41.0 (cut out) await a build result.
+Where we are: see "You are here" and "Next steps" in ROADMAP.md.
+Latest: 1.32.1 (screenshots blocked in the unlocked vault; 1.32.0 vault: encrypted move in and out, categories, viewer). Awaiting CI and a phone test.
+The vault app code has not been compiled yet; fix build errors first.
+First confirm CI is green, then run the 1.19 checklist in docs/QUALITY.md.
+Audio (except gapless) and Video are written. Next is the Image viewer.
+The current UI is approved. Do not change its look, layout or motion unless I
+ask. Where docs/PRODUCT.md differs, the current app wins.
 Rules: full pages, never pop-ups for lists; transitions must start instantly.
 
 Tag format: vX.Y.Z-aveonix-beta.N
 
 Deliver: full zip plus patch zip. Commit subject, commit description and tag, each in its own separate text block, plain text only, never as git or PowerShell commands.
-Also ticked ROADMAP.md, CHANGELOG.md and this file updated. UI and UX should be
-exceptional. Say plainly what you tested and what you did not.
+Also ticked ROADMAP.md, CHANGELOG.md and this file updated. Keep the current UI. Say plainly what you tested and what you did not.
