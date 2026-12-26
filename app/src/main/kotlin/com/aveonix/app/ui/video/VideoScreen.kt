@@ -405,8 +405,9 @@ fun VideoScreen(model: AveonixViewModel) {
 @Composable
 private fun Badge(text: String, modifier: Modifier) = Text(
     text,
-    modifier.background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 5.dp),
-    color = Color.White, style = MaterialTheme.typography.labelLarge,
+    modifier.background(Color.Black.copy(alpha = 0.32f), RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 5.dp),
+    color = Color.White,
+    style = MaterialTheme.typography.labelLarge.copy(shadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 6f)),
 )
 
 @Composable

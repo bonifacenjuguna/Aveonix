@@ -62,6 +62,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow 
 - Editor history can be cleared one item at a time or all at once.
 - Not yet compiled or tested on a phone.
 
+## [1.51.0]
+
+- Fixed: in the video player, Delete, Info and messages now show in the player.
+- Fixed: a deleted song or video no longer keeps playing.
+- Move to vault and Play as audio from the player bring the app forward.
+- Lighter black behind the player's seek, speed and unlock signs.
+- Home storage ring: black liquid, with figures that turn white under the water.
+
 ## [1.50.1]
 
 - Fixed: a lint error in Set as that stopped the 1.50.0 build.

@@ -764,7 +764,10 @@ class AveonixViewModel(
         fun leaving(path: String) = paths.any { path == it || path.startsWith("$it/") }
         preview = null
         quick = null
-        if (video.current?.path?.let(::leaving) == true) video.close()
+        if (video.current?.path?.let(::leaving) == true) {
+            PlayerActivity.sendAppFront(getApplication())
+            video.close()
+        }
         if (player.current?.path?.let(::leaving) == true) player.stop()
         clearSelection()
         vaultPage = VaultPage.OPEN
@@ -815,6 +818,11 @@ class AveonixViewModel(
         val targets = selection.map(::File)
         val roots = volumes.map { it.path }
         clearSelection()
+        fun gone(path: String) = targets.any { path == it.path || path.startsWith(it.path + "/") }
+        // The last video going closes the player, so the app must come forward to offer Undo.
+        if (video.current != null && video.queue.all { gone(it.path) }) PlayerActivity.sendAppFront(getApplication())
+        video.drop(::gone)
+        player.drop(::gone)
         val binned = mutableListOf<Trashed>()
         val keep = trashOn
         val back: (() -> Unit)? = if (keep) ({ restore(binned.toList()) }) else null

@@ -82,7 +82,7 @@ fun VideoControls(
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(visible && locked, Modifier.align(Alignment.CenterStart).padding(24.dp), enter = fadeIn(Motion.quick()), exit = fadeOut(Motion.quick())) {
-            Box(Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.6f))) {
+            Box(Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.35f))) {
                 Press(Glyphs.Unlock, R.string.unlock, 56) { onLock(false) }
             }
         }
@@ -247,7 +247,7 @@ private fun Ended(video: VideoSession, modifier: Modifier) {
                 Box(Modifier.fillMaxWidth().height(116.dp).clip(RoundedCornerShape(20.dp)).clickable { video.skip(1) }, Alignment.Center) {
                     Thumb(next, Modifier.fillMaxSize(), badge = false)
                     val left by animateFloatAsState(count / 5f, tween(if (count in 1..4) 1000 else 0, easing = LinearEasing), label = "count")
-                    Box(Modifier.size(48.dp).background(Color.Black.copy(alpha = 0.6f), CircleShape), Alignment.Center) {
+                    Box(Modifier.size(48.dp).background(Color.Black.copy(alpha = 0.4f), CircleShape), Alignment.Center) {
                         if (count > 0) CircularProgressIndicator({ left }, Modifier.fillMaxSize().padding(3.dp), color = Color.White, strokeWidth = 3.dp, trackColor = Color.White.copy(alpha = 0.2f))
                         Icon(Glyphs.Play, stringResource(R.string.play_next_now), Modifier.size(18.dp), tint = Color.White)
                     }
@@ -282,7 +282,7 @@ fun FloatingControls(video: VideoSession, modifier: Modifier) {
     var shown by remember { mutableStateOf(true) }
     var touched by remember { mutableIntStateOf(0) }
     LaunchedEffect(shown, touched) { if (shown) { kotlinx.coroutines.delay(2500); shown = false } }
-    val round = Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.55f))
+    val round = Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.38f))
     Box(
         modifier.combinedClickable(
             onDoubleClick = { video.floatScale = if (video.floatScale < 0.85f) 0.95f else 0.66f },

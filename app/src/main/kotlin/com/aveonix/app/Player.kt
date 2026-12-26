@@ -271,6 +271,19 @@ class Player private constructor(private val context: Context) {
 
     fun toggle() = if (playing) pause() else start()
 
+    /** Takes deleted files out of the queue; the next song carries on if the current one went. */
+    fun drop(gone: (String) -> Boolean) {
+        val song = current ?: return
+        val left = queue.filterNot { gone(it.path) }
+        if (left.size == queue.size) return
+        original = original.filterNot { gone(it.path) }
+        if (left.isEmpty()) return stop()
+        val next = queue.drop(index).firstOrNull { !gone(it.path) } ?: left.first()
+        queue = left
+        index = left.indexOf(next)
+        if (next != song) { startAt = 0; fresh() } else publish()
+    }
+
     fun skip(step: Int) {
         if (queue.isEmpty()) return
         direction = step

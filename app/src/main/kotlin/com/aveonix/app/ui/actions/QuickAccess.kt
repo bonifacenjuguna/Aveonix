@@ -44,6 +44,14 @@ fun QuickAccess(model: AveonixViewModel) {
     model.renaming?.let { RenameSheet(model, it) }
     model.imageTool?.let { (tool, paths) -> ImageSheet(model, tool, paths) }
     model.comparing?.let { CompareSheet(model, it) }
+    DetailsSheet(model)
+}
+
+/** What a file is, asked for from any screen. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DetailsSheet(model: AveonixViewModel) {
+    val context = LocalContext.current
     model.details?.let { path ->
         val file = File(path)
         ModalBottomSheet(onDismissRequest = { model.details = null }) {

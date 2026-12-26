@@ -164,3 +164,38 @@ private fun noticeText(notice: Notice): String = when (notice) {
         }
     }
 }
+
+/**
+ * The full-screen player is a screen of its own, so whatever its menus ask for has to be
+ * drawn there too: the delete question, file details, progress and messages.
+ */
+@Composable
+fun PlayerOverlay(model: AveonixViewModel) {
+    val notice = model.notice
+    val message = notice?.let { noticeText(it) }
+    var pending by remember { mutableStateOf<Shown?>(null) }
+    var count by remember { mutableStateOf(0) }
+    val undoLabel = stringResource(R.string.undo)
+    LaunchedEffect(notice) {
+        if (message != null) {
+            count++
+            pending = Shown(count, message, (notice as? Notice.Finished)?.undo ?: (notice as? Notice.Undo)?.undo)
+            model.noticeShown()
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
+        model.busy?.let { BusyPill(it, model.paused, model::togglePause, model::cancelOperation, Modifier.align(Alignment.Center)) }
+        DetailsSheet(model)
+        DeleteSheet(model)
+        androidx.activity.compose.BackHandler(enabled = model.confirmingDelete) { model.keepAfterAll() }
+        pending?.let { shown ->
+            key(shown.id) {
+                Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp)) {
+                    FlingToast(shown.text, if (shown.undo != null) undoLabel else null, { shown.undo?.invoke() }) {
+                        if (pending?.id == shown.id) pending = null
+                    }
+                }
+            }
+        }
+    }
+}

@@ -7,6 +7,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.aveonix.app.ui.actions.PlayerOverlay
 import androidx.lifecycle.Lifecycle
 import com.aveonix.app.ui.theme.LocalReducedMotion
 import com.aveonix.app.ui.theme.AveonixTheme
@@ -18,6 +22,7 @@ import com.aveonix.app.ui.video.VideoScreen
  */
 class PlayerActivity : ComponentActivity() {
     private var handedOver = false
+    private var inPictureInPicture by mutableStateOf(false)
 
     companion object {
         /** The main screen's model, so both screens drive the same player. */
@@ -52,6 +57,7 @@ class PlayerActivity : ComponentActivity() {
         }
         enableEdgeToEdge()
         showing = true
+        addOnPictureInPictureModeChangedListener { inPictureInPicture = it.isInPictureInPictureMode }
         addOnPictureInPictureModeChangedListener {
             pip = it.isInPictureInPictureMode
             showing = !pip
@@ -74,7 +80,11 @@ class PlayerActivity : ComponentActivity() {
                             finishAndRemoveTask()
                         }
                     }
-                    if (!video.floating) VideoScreen(model)
+                    if (!video.floating) {
+                        VideoScreen(model)
+                        // Too small for questions once it is Picture-in-Picture.
+                        if (!inPictureInPicture) PlayerOverlay(model)
+                    }
                 }
             }
         }

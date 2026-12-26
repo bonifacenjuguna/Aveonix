@@ -247,6 +247,7 @@ private fun More(model: AveonixViewModel, texture: TextureView?, close: () -> Un
     Choice(stringResource(R.string.play_as_audio), false, Glyphs.Audio) {
         val entry = video.current ?: return@Choice
         val at = video.position
+        com.aveonix.app.PlayerActivity.sendAppFront(context)
         video.close()
         model.player.play(listOf(entry), 0, at)
     }

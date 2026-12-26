@@ -203,6 +203,19 @@ class VideoSession(private val context: Context, private val player: Player) {
         fresh()
     }
 
+    /** Takes deleted files out of the queue; the next video carries on if the current one went. */
+    fun drop(gone: (String) -> Boolean) {
+        val video = current ?: return
+        val left = queue.filterNot { gone(it.path) }
+        if (left.size == queue.size) return
+        if (left.isEmpty()) return close()
+        val next = queue.drop(index).firstOrNull { !gone(it.path) } ?: left.first()
+        // The old place is not remembered for a file that has just gone.
+        queue = left
+        index = left.indexOf(next)
+        if (next != video) fresh()
+    }
+
     fun skip(step: Int) {
         if (queue.size < 2) return
         jump((index + step).mod(queue.size))

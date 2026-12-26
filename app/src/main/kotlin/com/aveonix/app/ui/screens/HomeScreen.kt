@@ -2,6 +2,9 @@
 
 package com.aveonix.app.ui.screens
 
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.offset
@@ -16,7 +19,6 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -145,6 +147,17 @@ fun HomeScreen(model: AveonixViewModel, onMenu: () -> Unit) {
     }
 }
 
+/** The water's surface across the round window, closed along its foot. */
+private fun DrawScope.water(level: Float, radius: Float, phase: Float) = Path().apply {
+    moveTo(center.x - radius, center.y + radius)
+    for (step in 0..24) {
+        val part = step / 24f
+        lineTo(center.x - radius + radius * 2 * part, level + sin(part * 6.6f + phase) * 4.dp.toPx())
+    }
+    lineTo(center.x + radius, center.y + radius)
+    close()
+}
+
 /** Storage as an orbit: coloured arcs for what fills the phone, liquid inside, open at the foot. */
 @Composable
 private fun StorageRing(model: AveonixViewModel) {
@@ -170,6 +183,11 @@ private fun StorageRing(model: AveonixViewModel) {
     LaunchedEffect(parts.size) { while (true) { delay(3200); shown = (shown + 1) % (minOf(parts.size, 3) + 1) } }
     val lit = (shown - 1).coerceAtMost(parts.lastIndex)
 
+    // The app's own dark for the water; true black once the theme is already dark.
+    val dark = colors.background.luminance() < 0.5f
+    val ink = if (dark) Color.Black else Color(0xFF1E1F28)
+    val air = if (dark) colors.surfaceContainerHighest else colors.surfaceContainerLowest
+
     Column(Modifier.zIndex(1f).width(140.dp).background(colors.background, RoundedCornerShape(28.dp)).clip(RoundedCornerShape(28.dp)).tapOnly { model.select(Tab.STORAGE) }.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(140.dp), Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
@@ -190,29 +208,34 @@ private fun StorageRing(model: AveonixViewModel) {
                 // The liquid: two waves at different speeds inside a round window.
                 val radius = size.width / 2 - 21.dp.toPx()
                 val window = Path().apply { addOval(androidx.compose.ui.geometry.Rect(center, radius)) }
-                drawCircle(colors.surfaceContainerLowest, radius)
+                drawCircle(air, radius)
                 clipPath(window) {
                     val level = center.y + radius - radius * 2 * used * rise.value
-                    for ((speed, alpha) in listOf(1.3f to 0.45f, -2.1f to 0.9f)) {
-                        val wave = Path().apply {
-                            moveTo(center.x - radius, center.y + radius)
-                            for (step in 0..24) {
-                                val part = step / 24f
-                                lineTo(center.x - radius + radius * 2 * part, level + sin(part * 6.6f + clock * speed) * 4.dp.toPx())
-                            }
-                            lineTo(center.x + radius, center.y + radius)
-                            close()
-                        }
-                        drawPath(wave, Brush.verticalGradient(listOf(Color(0xFF3B82F6), Color(0xFF6D28D9)), level, center.y + radius), alpha = alpha)
-                    }
+                    drawPath(water(level, radius, clock * 1.3f), ink, alpha = 0.45f)
+                    val front = water(level, radius, clock * -2.1f)
+                    drawPath(front, ink)
+                    // A thin lit edge, so black water still shows on a black screen.
+                    drawPath(front, Color.White.copy(alpha = 0.22f), style = Stroke(1.dp.toPx()))
                 }
             }
-            // No backing card: large figures with a soft shadow read on both water and air.
-            val soft = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 3f), 10f)
+            // No backing card: the figures are dark over air and turn white where the water covers them.
             val figure = (used * 100 * rise.value).toInt()
-            Text("$figure", color = Color.White, style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Black, shadow = soft))
-            Text("%", Modifier.offset(x = if (figure >= 100) 43.dp else 31.dp, y = (-7).dp), color = Color.White, style = MaterialTheme.typography.titleSmall.copy(shadow = soft))
-            Text("USED", Modifier.offset(y = 27.dp), color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 3.sp, shadow = soft))
+            val figures: @Composable (Color, Color) -> Unit = { paint, glow ->
+                val soft = androidx.compose.ui.graphics.Shadow(glow, Offset(0f, 2f), 14f)
+                Box(Modifier.fillMaxSize(), Alignment.Center) {
+                    Text("$figure", color = paint, style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Black, shadow = soft))
+                    Text("%", Modifier.offset(x = if (figure >= 100) 43.dp else 31.dp, y = (-7).dp), color = paint, style = MaterialTheme.typography.titleSmall.copy(shadow = soft))
+                    Text("USED", Modifier.offset(y = 27.dp), color = paint, style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 3.sp, shadow = soft))
+                }
+            }
+            figures(colors.onSurface, air)
+            Box(
+                Modifier.fillMaxSize().drawWithContent {
+                    val radius = size.width / 2 - 21.dp.toPx()
+                    val level = center.y + radius - radius * 2 * used * rise.value
+                    clipPath(water(level, radius, clock * -2.1f)) { this@drawWithContent.drawContent() }
+                },
+            ) { figures(Color.White, Color.Black) }
             // The phone's full size rests in the opening at the foot of the dial.
             Text(
                 Formatter.formatShortFileSize(context, total),
