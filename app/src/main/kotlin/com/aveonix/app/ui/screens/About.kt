@@ -137,10 +137,13 @@ private fun AccessSwitches() {
 private fun PolicyLink() {
     val context = LocalContext.current
     var open by remember { mutableStateOf(false) }
+    val ink = MaterialTheme.colorScheme.onBackground
     Text(
         "Read the privacy policy",
-        Modifier.fillMaxWidth().clickable { open = true }.padding(horizontal = 24.dp, vertical = 14.dp),
-        style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp).clip(CircleShape)
+            .background(ink).clickable { open = true }.padding(vertical = 14.dp),
+        color = MaterialTheme.colorScheme.background, style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
     )
     if (open) Dialog({ open = false }, DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
