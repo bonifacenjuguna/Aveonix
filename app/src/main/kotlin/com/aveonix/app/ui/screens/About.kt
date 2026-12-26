@@ -45,7 +45,7 @@ internal fun About(close: () -> Unit) {
         Surface(Modifier.fillMaxSize()) {
             val colors = MaterialTheme.colorScheme
             Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState())) {
-                IconButton(close) { Icon(Glyphs.Back, "Back") }
+                com.aveonix.app.ui.WordButton(close, Glyphs.Back, "Back")
                 Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Image(
                         painterResource(R.drawable.ic_launcher_foreground), null,
@@ -149,7 +149,7 @@ private fun PolicyLink() {
         Surface(Modifier.fillMaxSize()) {
             val lines = remember { context.assets.open("privacy.txt").bufferedReader().use { it.readLines() } }
             Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState())) {
-                IconButton({ open = false }) { Icon(Glyphs.Back, "Back") }
+                com.aveonix.app.ui.WordButton({ open = false }, Glyphs.Back, "Back")
                 Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 32.dp)) {
                     Text("Privacy policy", Modifier.padding(bottom = 6.dp), style = MaterialTheme.typography.headlineSmall)
                     lines.forEach {

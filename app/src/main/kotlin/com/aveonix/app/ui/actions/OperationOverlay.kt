@@ -52,7 +52,7 @@ fun OperationOverlay(model: AveonixViewModel, raised: Boolean) {
     LaunchedEffect(notice) {
         if (message != null) {
             count++
-            pending = Shown(count, message, (notice as? Notice.Finished)?.undo)
+            pending = Shown(count, message, (notice as? Notice.Finished)?.undo ?: (notice as? Notice.Undo)?.undo)
             model.noticeShown()
         }
     }
@@ -80,6 +80,7 @@ fun OperationOverlay(model: AveonixViewModel, raised: Boolean) {
         }
         EmberBurst(model.burst)
         FileCard(model)
+        SetAsDialog(model)
         DeleteSheet(model)
         TrashScreen(model)
         ClashDialog(model)
@@ -126,12 +127,8 @@ private fun BusyPill(busy: Busy, paused: Boolean, onPause: () -> Unit, onCancel:
                 Text(stringResource(title), style = MaterialTheme.typography.labelLarge)
                 Text(stringResource(R.string.keep_open), style = MaterialTheme.typography.bodySmall)
             }
-            if (busy.kind != OpKind.DELETE) TextButton(onPause) {
-                Text(stringResource(if (paused) R.string.resume else R.string.pause))
-            }
-            IconButton(onClick = onCancel) {
-                Icon(Glyphs.Close, contentDescription = stringResource(R.string.action_cancel))
-            }
+            if (busy.kind != OpKind.DELETE) com.aveonix.app.ui.IconAct(onPause, label = stringResource(if (paused) R.string.resume else R.string.pause))
+            com.aveonix.app.ui.WordButton(onCancel, Glyphs.Close, stringResource(R.string.action_cancel))
         }
     }
 }
@@ -140,6 +137,7 @@ private fun BusyPill(busy: Busy, paused: Boolean, onPause: () -> Unit, onCancel:
 private fun noticeText(notice: Notice): String = when (notice) {
     is Notice.Text -> stringResource(notice.message)
     is Notice.Plain -> notice.message
+    is Notice.Undo -> notice.message
     is Notice.Finished -> {
         val report = notice.report
         val plural = when (notice.kind) {

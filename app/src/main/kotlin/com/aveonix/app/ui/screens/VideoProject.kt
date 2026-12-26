@@ -25,6 +25,7 @@ internal data class Clip(
     /** What a made clip came from: the photo of a still, or the video that was reversed. */
     val origin: String? = null, val originFrom: Long = 0, val originTo: Long = 0,
     val photo: Boolean = false, val moving: Boolean = false,
+    val keys: List<Key> = emptyList(),
 ) {
     val duration get() = ((to - from) / speed).toLong().coerceAtLeast(1)
     val reversed get() = origin != null && !photo
@@ -39,6 +40,9 @@ internal data class Title(
     val angle: Float = 0f, val colour: Int = -1,
     val style: TextStyle = TextStyle.SHADOW, val font: TextFont = TextFont.SANS,
     val anim: Anim = Anim.NONE, val alpha: Float = 1f, val image: String? = null,
+    val keys: List<Key> = emptyList(),
+    val volume: Float = 1f, // a layer's own sound
+    val from: Long = -1, // 0 or more: a video layer, this far into the file named by image
 )
 
 /** Music or a voiceover: the part [from]..[to] of a file, placed at [start] on the timeline. */
@@ -128,7 +132,7 @@ internal object VideoDrafts {
             JSONObject().put("id", c.id).put("path", c.path).put("length", c.length).put("from", c.from).put("to", c.to)
                 .put("speed", c.speed.toDouble()).put("volume", c.volume.toDouble()).put("look", c.look.name)
                 .put("strength", c.strength.toDouble()).put("turns", c.turns).put("mirrored", c.mirrored)
-                .put("zoom", c.zoom.toDouble()).put("panX", c.panX.toDouble()).put("panY", c.panY.toDouble())
+                .put("zoom", c.zoom.toDouble()).put("panX", c.panX.toDouble()).put("panY", c.panY.toDouble()).put("keys", keysJson(c.keys))
                 .put("cross", c.cross.name).put("crossMs", c.crossMs).put("origin", c.origin ?: "")
                 .put("originFrom", c.originFrom).put("originTo", c.originTo).put("photo", c.photo).put("moving", c.moving)
                 .put("values", JSONObject().also { v -> c.values.forEach { (k, x) -> v.put(k.name, x.toDouble()) } })
@@ -137,7 +141,7 @@ internal object VideoDrafts {
             JSONObject().put("id", t.id).put("text", t.text).put("sticker", t.sticker).put("start", t.start).put("end", t.end)
                 .put("x", t.x.toDouble()).put("y", t.y.toDouble()).put("size", t.size.toDouble())
                 .put("angle", t.angle.toDouble()).put("colour", t.colour).put("style", t.style.name).put("font", t.font.name)
-                .put("anim", t.anim.name).put("alpha", t.alpha.toDouble()).put("image", t.image ?: "")
+                .put("anim", t.anim.name).put("alpha", t.alpha.toDouble()).put("image", t.image ?: "").put("from", t.from).put("volume", t.volume.toDouble()).put("keys", keysJson(t.keys))
         })
         val tracks = JSONArray(p.tracks.map { t ->
             JSONObject().put("id", t.id).put("path", t.path).put("length", t.length).put("start", t.start)
@@ -164,7 +168,7 @@ internal object VideoDrafts {
                 c.optInt("turns"), c.optBoolean("mirrored"), c.f("zoom", 1.0), c.f("panX"), c.f("panY"),
                 Cross.valueOf(c.optString("cross", if (c.optBoolean("dip")) "BLACK" else "NONE")), c.optInt("crossMs", 600),
                 c.optString("origin").takeIf { it.isNotEmpty() }, c.optLong("originFrom"), c.optLong("originTo"),
-                c.optBoolean("photo"), c.optBoolean("moving"),
+                c.optBoolean("photo"), c.optBoolean("moving"), keys = readKeys(c),
             )
         }
         val titles = all.getJSONArray("titles").map { t ->
@@ -174,6 +178,7 @@ internal object VideoDrafts {
                 TextStyle.valueOf(t.optString("style", if (t.optBoolean("boxed")) "LABEL" else "SHADOW")),
                 TextFont.valueOf(t.optString("font", "SANS")), Anim.valueOf(t.optString("anim", "NONE")),
                 t.f("alpha", 1.0), t.optString("image").takeIf { it.isNotEmpty() },
+                keys = readKeys(t), from = t.optLong("from", -1), volume = t.optDouble("volume", 1.0).toFloat(),
             )
         }
         val tracks = all.optJSONArray("tracks").map { t ->

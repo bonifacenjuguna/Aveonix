@@ -101,7 +101,7 @@ internal fun VaultContents(model: AveonixViewModel, lock: () -> Unit) {
                         deleting = emptyList()
                         viewing = null
                     }
-                    TextButton({ deleting = emptyList() }) { Text("Cancel") }
+                    com.aveonix.app.ui.IconAct({ deleting = emptyList() }, label = "Cancel")
                 }
             }
         }
@@ -135,7 +135,7 @@ private fun Progress(model: AveonixViewModel) {
             Text(job.name, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
             LinearProgressIndicator({ job.fraction }, Modifier.fillMaxWidth().padding(top = 6.dp))
         }
-        IconButton(model.vault::cancelJob) { Icon(Glyphs.Close, "Stop") }
+        com.aveonix.app.ui.WordButton(model.vault::cancelJob, Glyphs.Close, "Stop")
     }
 }
 
@@ -147,9 +147,9 @@ private fun Home(model: AveonixViewModel, lock: () -> Unit, open: (Shelf) -> Uni
     val groups = remember(files) { files.groupBy { it.kind } }
     Column(Modifier.fillMaxSize()) {
         VaultBar("Vault", lock) {
-            IconButton(lock) { Icon(Glyphs.Lock, "Lock vault") }
+            com.aveonix.app.ui.WordButton(lock, Glyphs.Lock, "Lock vault")
             Box {
-                IconButton({ menu = true }) { Icon(Glyphs.More, "More") }
+                com.aveonix.app.ui.WordButton({ menu = true }, Glyphs.More, "More")
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem({ Text("Change password") }, { menu = false; password() })
                 }
@@ -206,8 +206,10 @@ private fun ShelfPage(
 ) {
     val context = LocalContext.current
     val visual = shelf == Shelf.PHOTOS || shelf == Shelf.VIDEOS
-    var grid by remember { mutableStateOf(visual) }
-    var order by remember { mutableStateOf(Order.NEWEST) }
+    var gridAt by com.aveonix.app.ui.rememberChoice("vault_grid_$visual", if (visual) 1 else 0)
+    val grid = gridAt == 1
+    var orderAt by com.aveonix.app.ui.rememberChoice("vault_order_$visual", Order.NEWEST.ordinal)
+    val order = Order.entries.getOrElse(orderAt) { Order.NEWEST }
     var sorting by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf<String?>(null) }
     var chosenIds by remember { mutableStateOf(emptySet<String>()) }
@@ -239,22 +241,22 @@ private fun ShelfPage(
 
     Column(Modifier.fillMaxSize()) {
         if (selecting) VaultBar("${chosen.size} selected", { chosenIds = emptySet() }) {
-            IconButton({ chosenIds = shown.map { it.id }.toSet() }) { Icon(Glyphs.SelectAll, "Select all") }
+            com.aveonix.app.ui.WordButton({ chosenIds = shown.map { it.id }.toSet() }, Glyphs.SelectAll, "Select all")
         } else VaultBar(shelf.title, back, "${shown.size} · ${Formatter.formatShortFileSize(context, shown.sumOf { it.size })}") {
-            IconButton({ search = if (search == null) "" else null }) { Icon(Glyphs.Search, "Search") }
+            com.aveonix.app.ui.WordButton({ search = if (search == null) "" else null }, Glyphs.Search, "Search")
             Box {
-                IconButton({ sorting = true }) { Icon(Glyphs.Sort, "Sort") }
+                com.aveonix.app.ui.WordButton({ sorting = true }, Glyphs.Sort, "Sort")
                 DropdownMenu(sorting, { sorting = false }) {
                     Order.entries.forEach { choice ->
                         DropdownMenuItem(
-                            { Text(choice.label) }, { order = choice; sorting = false },
+                            { Text(choice.label) }, { orderAt = (choice).ordinal; sorting = false },
                             trailingIcon = if (choice == order) ({ Icon(Glyphs.Check, "Chosen") }) else null,
                         )
                     }
                 }
             }
-            if (visual) IconButton({ grid = !grid }) { Icon(if (grid) Glyphs.Rows else Glyphs.Grid, if (grid) "List" else "Grid") }
-            IconButton(add) { Icon(Glyphs.Plus, "Add files") }
+            if (visual) com.aveonix.app.ui.WordButton({ gridAt = 1 - gridAt }, if (grid) Glyphs.Rows else Glyphs.Grid, if (grid) "List" else "Grid")
+            com.aveonix.app.ui.WordButton(add, Glyphs.Plus, "Add files")
         }
         search?.let { typed ->
             OutlinedTextField(
@@ -304,7 +306,7 @@ private fun ShelfPage(
                                 )
                             }
                             if (selecting) SelectMark(picked, Modifier.padding(end = 12.dp)) else Box {
-                                IconButton({ more = true }) { Icon(Glyphs.More, "More") }
+                                com.aveonix.app.ui.WordButton({ more = true }, Glyphs.More, "More")
                                 DropdownMenu(more, { more = false }) {
                                     @Composable
                                     fun entry(label: String, icon: ImageVector, act: () -> Unit) =
@@ -349,9 +351,9 @@ private fun ShelfPage(
                 )
             },
             confirmButton = {
-                TextButton({ model.vault.rename(item, name) { ok -> if (ok) { renaming = null; chosenIds = emptySet() } else bad = true } }) { Text("Rename") }
+                com.aveonix.app.ui.IconAct({ model.vault.rename(item, name) { ok -> if (ok) { renaming = null; chosenIds = emptySet() } else bad = true } }, label = "Rename")
             },
-            dismissButton = { TextButton({ renaming = null }) { Text("Cancel") } },
+            dismissButton = { com.aveonix.app.ui.IconAct({ renaming = null }, label = "Cancel") },
         )
     }
     details?.let { item -> Details(item) { details = null } }
@@ -372,7 +374,7 @@ internal fun Details(item: VaultItem, close: () -> Unit) {
                     "Came from: ${item.from}",
             )
         },
-        confirmButton = { TextButton(close) { Text("Close") } },
+        confirmButton = { com.aveonix.app.ui.IconAct(close, label = "Close") },
     )
 }
 

@@ -81,8 +81,8 @@ fun VideoEditorWindow(model: AveonixViewModel, path: String, close: () -> Unit) 
             onDismissRequest = { stopping = false },
             title = { Text("Stop working?") },
             text = { Text("The unfinished file will be removed.") },
-            confirmButton = { TextButton({ saving?.cancel(); stopping = false }) { Text("Stop") } },
-            dismissButton = { TextButton({ stopping = false }) { Text("Keep going") } },
+            confirmButton = { com.aveonix.app.ui.IconAct({ saving?.cancel(); stopping = false }, label = "Stop") },
+            dismissButton = { com.aveonix.app.ui.IconAct({ stopping = false }, label = "Keep going") },
         )
     }
 }
@@ -101,6 +101,9 @@ private fun VideoEditor(model: AveonixViewModel, path: String, close: () -> Unit
     var typing by remember { mutableStateOf<Long?>(null) } // 0 is a new text
     var exporting by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf<Float?>(null) }
+    var coverAt by remember { mutableStateOf<Long?>(null) } // a moment of the finished video
+    var coverImage by remember { mutableStateOf<ByteArray?>(null) } // or an imported picture
+    var pickingCover by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val frames = remember { mutableStateMapOf<String, List<Pair<Long, Bitmap>>>() }
     val player = remember { ExoPlayer.Builder(context).build() }
@@ -174,7 +177,7 @@ private fun VideoEditor(model: AveonixViewModel, path: String, close: () -> Unit
     }
     val pictures = project.titles.mapNotNull { it.image }.distinct()
     LaunchedEffect(pictures) {
-        for (file in pictures) if (file !in images) withContext(Dispatchers.IO) { BitmapFactory.decodeFile(file) }?.let { images[file] = it }
+        for (file in pictures) if (file !in images) withContext(Dispatchers.IO) { BitmapFactory.decodeFile(file) ?: LayerFrames.read(file, 0) }?.let { images[file] = it }
     }
 
     // The preview plays the same cuts that will be saved.
@@ -215,8 +218,8 @@ private fun VideoEditor(model: AveonixViewModel, path: String, close: () -> Unit
     }
     LaunchedEffect(project.clips.map { it.speed to it.volume }) { tune() }
     val songs = remember { HashMap<Long, Pair<String, ExoPlayer>>() }
-    LaunchedEffect(project.tracks.map { it.id to it.path }) {
-        val wanted = project.tracks.associate { it.id to it.path }
+    LaunchedEffect(project.withLayerSound().tracks.map { it.id to it.path }) {
+        val wanted = project.withLayerSound().tracks.associate { it.id to it.path }
         songs.keys.filter { songs[it]?.first != wanted[it] }.forEach { songs.remove(it)?.second?.release() }
         wanted.forEach { (id, file) ->
             if (id !in songs) songs[id] = file to ExoPlayer.Builder(context).build().apply {
@@ -227,7 +230,7 @@ private fun VideoEditor(model: AveonixViewModel, path: String, close: () -> Unit
     }
     /** Keeps every sound in step with the playhead. */
     fun sing() {
-        val p = editor.project
+        val p = editor.project.withLayerSound()
         val time = editor.playhead
         p.tracks.forEach { t ->
             val voice = songs[t.id]?.second ?: return@forEach
@@ -292,6 +295,7 @@ private fun VideoEditor(model: AveonixViewModel, path: String, close: () -> Unit
     fun save(name: String, short: Int, fps: Int, bitrate: Int) {
         exporting = false
         val done = editor.project
+        val heard = done.withLayerSound()
         val (w, h) = frameSize(if (done.ratio > 0) done.ratio else shape, short)
         work("Preparing") {
             val temp = File(context.cacheDir, "video-export.mp4")
@@ -300,7 +304,7 @@ private fun VideoEditor(model: AveonixViewModel, path: String, close: () -> Unit
             try {
                 temp.delete()
                 val need = done.duration / 1000 * bitrate / 8
-                val sound = if (done.tracks.isEmpty()) 0L else done.duration * 177
+                val sound = if (heard.tracks.isEmpty()) 0L else done.duration * 177
                 // Room is needed twice for a moment: the working copy and the saved one.
                 if (folder.usableSpace < need * 1.2 || context.cacheDir.usableSpace < need * 1.2 + sound) {
                     message = "Not enough free space"
@@ -312,17 +316,28 @@ private fun VideoEditor(model: AveonixViewModel, path: String, close: () -> Unit
                     for (i in 1 until done.clips.size) if (done.clips[i].cross.let { it != Cross.NONE && it != Cross.BLACK && it != Cross.WHITE }) {
                         lastPicture(done.clips[i - 1], w, h, done.fill)?.let { before[done.clips[i].id] = it }
                     }
-                    done.titles.mapNotNull { it.image }.forEach { file -> BitmapFactory.decodeFile(file)?.let { drawn[file] = it } }
-                    done.tracks.isEmpty() || mixTracks(done, bed) { !isActive }
+                    done.titles.mapNotNull { it.image }.forEach { file -> (BitmapFactory.decodeFile(file) ?: LayerFrames.read(file, 0))?.let { drawn[file] = it } }
+                    heard.tracks.isEmpty() || mixTracks(heard, bed) { !isActive }
                 }
                 busy = "Saving"
                 if (!mixed) message = "Could not mix the sound"
-                else if (!exportVideo(context, done, w, h, fps, bitrate, temp, bed.takeIf { done.tracks.isNotEmpty() }, before, drawn) { progress = it }) {
+                else if (!exportVideo(context, done, w, h, fps, bitrate, temp, bed.takeIf { heard.tracks.isNotEmpty() }, before, drawn) { progress = it }) {
                     message = "This phone could not save that. Try a lower resolution."
                 } else {
                     val saved = withContext(Dispatchers.IO) {
                         SafeSave.publish(folder, "${name.replace('/', '_').ifBlank { "Untitled" }}.mp4", journal) { part ->
                             temp.inputStream().use { from -> part.outputStream().use { from.copyTo(it) } }
+                            // Taken from the export, so the cover has the text and filters too.
+                            runCatching {
+                                val picture = coverImage ?: coverAt?.let { at ->
+                                    val reader = android.media.MediaMetadataRetriever()
+                                    try {
+                                        reader.setDataSource(part.path)
+                                        reader.getFrameAtTime(at * 1000, android.media.MediaMetadataRetriever.OPTION_CLOSEST)?.let { coverBytes(it) }
+                                    } finally { reader.release() }
+                                }
+                                picture?.let { writeTags(part, Tags("", "", "", it)) }
+                            }
                             true
                         }
                     }
@@ -351,6 +366,34 @@ private fun VideoEditor(model: AveonixViewModel, path: String, close: () -> Unit
     fun replace(next: Clip) {
         editor.change(next)
         editor.select(clip = next.id)
+    }
+
+    fun addMedia(all: List<String>) = work("Adding") {
+        val base = editor.newId()
+        val added = mutableListOf<Clip>()
+        all.forEachIndexed { i, path ->
+            withContext(Dispatchers.IO) {
+                if (isPicture(path)) readPhoto(context, android.net.Uri.fromFile(File(path)))?.let { photo ->
+                    val copy = File(madeFolder(context), "source-${System.nanoTime()}.jpg")
+                    copy.outputStream().use { photo.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+                    photoClip(context, photo, false, base + i, copy.path) { !isActive }
+                } else probe(path)?.let { Clip(base + i, path, it.length) }
+            }?.let(added::add)
+            progress = (i + 1f) / all.size
+        }
+        if (added.isNotEmpty()) {
+            editor.change(editor.project.copy(clips = editor.project.clips + added))
+            editor.select(clip = added.first().id)
+        }
+        if (added.size < all.size) message = "${all.size - added.size} could not be read"
+    }
+    // Waits until any saved draft has been answered, so it is not overwritten.
+    LaunchedEffect(ready, draft) {
+        if (ready && draft == null && model.videoExtra.isNotEmpty()) {
+            val more = model.videoExtra
+            model.videoExtra = emptyList()
+            addMedia(more)
+        }
     }
 
     val addPhotos = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { chosen ->
@@ -482,9 +525,9 @@ private fun VideoEditor(model: AveonixViewModel, path: String, close: () -> Unit
 
     Column(Modifier.fillMaxSize().background(Ink).safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(close) { Icon(Glyphs.Close, "Close", tint = Color.White) }
-            IconButton({ editor.undo() }, enabled = editor.past.isNotEmpty()) { Icon(Glyphs.Undo, "Undo", tint = if (editor.past.isEmpty()) Grey else Color.White) }
-            IconButton({ editor.redo() }, enabled = editor.future.isNotEmpty()) { Icon(Glyphs.Redo, "Redo", tint = if (editor.future.isEmpty()) Grey else Color.White) }
+            com.aveonix.app.ui.WordButton(close, Glyphs.Close, "Close", tint = Color.White)
+            com.aveonix.app.ui.WordButton({ editor.undo() }, Glyphs.Undo, "Undo", enabled = editor.past.isNotEmpty(), tint = if (editor.past.isEmpty()) Grey else Color.White)
+            com.aveonix.app.ui.WordButton({ editor.redo() }, Glyphs.Redo, "Redo", enabled = editor.future.isNotEmpty(), tint = if (editor.future.isEmpty()) Grey else Color.White)
             Spacer(Modifier.weight(1f))
             ExportButton(enabled = ready && progress == null) { editor.playing = false; exporting = true }
         }
@@ -502,26 +545,36 @@ private fun VideoEditor(model: AveonixViewModel, path: String, close: () -> Unit
                     ) {
                         CircularProgressIndicator({ it }, color = Accent)
                         Text("$busy ${(it * 100).roundToInt()}%", Modifier.padding(12.dp), color = Color.White)
-                        TextButton(close) { Text("Cancel") }
+                        com.aveonix.app.ui.IconAct(close, label = "Cancel")
                     }
                 }
             }
             message?.let { Text(it, Modifier.fillMaxWidth().clickable { message = null }.padding(horizontal = 16.dp, vertical = 4.dp), color = Color.White) }
+            // Appears once the selection moves: step between keys and choose the motion.
+            editor.easeHere()?.let { key ->
+                Row(Modifier.fillMaxWidth(), Arrangement.Center, Alignment.CenterVertically) {
+                    com.aveonix.app.ui.WordButton({ editor.jumpKey(false) }, Glyphs.Previous, "Previous keyframe", tint = Color.White)
+                    com.aveonix.app.ui.WordButton({ editor.nextEase() }, Glyphs.Gauge, key.ease.label, Modifier.padding(horizontal = 24.dp), tint = Color.White)
+                    com.aveonix.app.ui.WordButton({ editor.jumpKey(true) }, Glyphs.Next, "Next keyframe", tint = Color.White)
+                }
+            }
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${stamp(editor.playhead)}\n${stamp(project.duration)}", Modifier.weight(1f).padding(start = 8.dp), color = Grey, style = MaterialTheme.typography.labelSmall)
-                IconButton({ editor.scrub(0) }) { Icon(Glyphs.Previous, "Go to the start", tint = Color.White) }
+                com.aveonix.app.ui.WordButton({ editor.scrub(0) }, Glyphs.Previous, "Go to the start", tint = Color.White)
                 Box(Modifier.size(42.dp).clip(CircleShape).background(Glow).clickable { editor.playing = !editor.playing }, Alignment.Center) {
                     Icon(if (editor.playing) Glyphs.Pause else Glyphs.Play, if (editor.playing) "Pause" else "Play", Modifier.size(20.dp), tint = Color.White)
                 }
-                IconButton({ editor.scrub(project.duration) }) { Icon(Glyphs.NextLine, "Go to the end", tint = Color.White) }
+                com.aveonix.app.ui.WordButton({ editor.scrub(project.duration) }, Glyphs.NextLine, "Go to the end", tint = Color.White)
                 Row(Modifier.weight(1f), Arrangement.End) {
-                    IconButton({ big = !big }) { Icon(Glyphs.Frame, if (big) "Show the tools" else "Bigger preview", tint = if (big) Accent else Color.White) }
+                    val on = editor.onKey()
+                    com.aveonix.app.ui.WordButton({ editor.toggleKeyHere() }, if (on) Glyphs.DiamondFilled else Glyphs.Diamond, if (on) "Remove" else "Keyframe", tint = if (on) Accent else Color.White)
+                    com.aveonix.app.ui.WordButton({ big = !big }, Glyphs.Frame, if (big) "Show the tools" else "Bigger preview", tint = if (big) Accent else Color.White)
                 }
             }
             if (!big) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp)) {
                     AddButton("Video", Glyphs.Video) { adding = "video" }
-                    AddButton("Photos", Glyphs.Image) { addPhotos.launch("image/*") }
+                    AddButton("Photos", Glyphs.Image) { adding = "photos" }
                     AddButton("Music", Glyphs.Audio) { adding = "music" }
                 }
                 Timeline(editor, frames)
@@ -555,17 +608,9 @@ private fun VideoEditor(model: AveonixViewModel, path: String, close: () -> Unit
     LaunchedEffect(editor.track) { if (editor.track != null) sheet = Sheet.AUDIO }
     LaunchedEffect(editor.cross) { if (editor.cross != null) sheet = Sheet.CROSS }
 
-    if (adding == "video") Songs({ adding = "" }, video = true) { picked ->
+    if (adding == "video" || adding == "photos") MediaPicker({ adding = "" }, photosFirst = adding == "photos") { all ->
         adding = ""
-        scope.launch {
-            val info = withContext(Dispatchers.IO) { probe(picked) }
-            if (info == null) message = "That video cannot be read" else {
-                val next = Clip(editor.newId(), picked, info.length)
-                editor.change(editor.project.copy(clips = editor.project.clips + next))
-                editor.select(clip = next.id)
-                editor.scrub(editor.project.startOf(editor.project.clips.lastIndex))
-            }
-        }
+        addMedia(all)
     }
     if (adding == "music") Songs({ adding = "" }) { picked ->
         adding = ""
@@ -583,8 +628,8 @@ private fun VideoEditor(model: AveonixViewModel, path: String, close: () -> Unit
         AlertDialog(
             onDismissRequest = {},
             title = { Text("Continue your last edit?") },
-            confirmButton = { TextButton({ editor.project = found; draft = null }) { Text("Continue") } },
-            dismissButton = { TextButton({ VideoDrafts.delete(context, path); draft = null }) { Text("Start over") } },
+            confirmButton = { com.aveonix.app.ui.IconAct({ editor.project = found; draft = null }, label = "Continue") },
+            dismissButton = { com.aveonix.app.ui.IconAct({ VideoDrafts.delete(context, path); draft = null }, label = "Start over") },
         )
     }
     typing?.let { id ->
@@ -593,15 +638,19 @@ private fun VideoEditor(model: AveonixViewModel, path: String, close: () -> Unit
             onDismissRequest = { typing = null },
             text = { OutlinedTextField(text, { text = it.take(160) }, maxLines = 4) },
             confirmButton = {
-                TextButton({
+                com.aveonix.app.ui.IconAct({
                     typing = null
                     if (text.isNotBlank()) {
                         val old = editor.project.titles.firstOrNull { it.id == id }
                         if (old == null) addTitle(text.trim(), false) else editor.change(old.copy(text = text.trim()))
                     }
-                }) { Text("Done") }
+                }, label = "Done")
             },
         )
+    }
+    if (pickingCover) Photos({ pickingCover = false }, many = false) { files ->
+        pickingCover = false
+        scope.launch { withContext(Dispatchers.IO) { coverBytes(files.first()) }?.let { coverImage = it; coverAt = null } ?: run { message = "Could not read that picture" } }
     }
     if (exporting) {
         var name by remember { mutableStateOf("${File(path).nameWithoutExtension} (edited)") }
@@ -614,8 +663,8 @@ private fun VideoEditor(model: AveonixViewModel, path: String, close: () -> Unit
         AlertDialog(
             onDismissRequest = { exporting = false },
             title = { Text("Save a copy") },
-            confirmButton = { TextButton({ save(name, short, fps, bitrate) }) { Text("Save") } },
-            dismissButton = { TextButton({ exporting = false }) { Text("Cancel") } },
+            confirmButton = { com.aveonix.app.ui.IconAct({ save(name, short, fps, bitrate) }, label = "Save") },
+            dismissButton = { com.aveonix.app.ui.IconAct({ exporting = false }, label = "Cancel") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     OutlinedTextField(name, { name = it }, label = { Text("File name") }, singleLine = true)
@@ -625,6 +674,10 @@ private fun VideoEditor(model: AveonixViewModel, path: String, close: () -> Unit
                     Choices(listOf(0 to "Original", 24 to "24", 30 to "30"), fps) { fps = it }
                     Text("Quality")
                     Choices(listOf(0 to "Small file", 1 to "Balanced", 2 to "Best"), quality) { quality = it }
+                    Text("Cover", Modifier.padding(top = 10.dp))
+                    Choices(listOf(0 to "Auto", 1 to "This frame", 2 to "Import"), if (coverImage != null) 2 else if (coverAt != null) 1 else 0) {
+                        if (it == 2) pickingCover = true else { coverImage = null; coverAt = if (it == 1) editor.playhead else null }
+                    }
                     Text("$w × $h · about ${"%.0f".format(project.duration / 1000f * (bitrate + 128_000) / 8e6f)} MB · MP4")
                 }
             },
@@ -668,10 +721,11 @@ private fun VideoStage(
         val frame = with(density) { Modifier.requiredSize((if (sideways) h else w).toDp(), (if (sideways) w else h).toDp()) }
         Box(
             Modifier.fillMaxSize().graphicsLayer {
-                scaleX = clip.zoom
-                scaleY = clip.zoom
-                translationX = clip.panX * wide
-                translationY = clip.panY * tall
+                val pose = editor.shown(clip)
+                scaleX = pose.zoom
+                scaleY = pose.zoom
+                translationX = pose.panX * wide
+                translationY = pose.panY * tall
             },
             Alignment.Center,
         ) {
@@ -694,7 +748,7 @@ private fun VideoStage(
             Modifier.fillMaxSize().pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
-                    fun visible() = editor.project.titles.filter { editor.playhead >= it.start && editor.playhead < it.end }
+                    fun visible() = editor.project.titles.filter { editor.playhead >= it.start && editor.playhead < it.end }.map { editor.shown(it) }
                     val hit = visible().lastOrNull { t ->
                         val half = t.size * size.width * if (t.image != null) 1f else maxOf(1f, t.text.lines().maxOf { it.length } * 0.3f)
                         abs(down.position.x - t.x * size.width) < half && abs(down.position.y - t.y * size.height) < maxOf(t.size * size.width, 32.dp.toPx())
@@ -741,7 +795,7 @@ private fun VideoStage(
                         if (travelled.getDistance() > viewConfiguration.touchSlop || stretched > 0.06f) moved = true
                         if (!moved) continue
                         val now = editor.project
-                        val text = now.titles.firstOrNull { it.id == editor.title && (hit != null || it in visible()) }
+                        val text = now.titles.firstOrNull { it.id == editor.title && (hit != null || visible().any { v -> v.id == it.id }) }?.let { editor.shown(it) }
                         val dx = pan.x / size.width
                         val dy = pan.y / size.height
                         if (text != null) {
@@ -751,7 +805,7 @@ private fun VideoStage(
                                     size = (text.size * grow).coerceIn(0.02f, 0.8f), angle = text.angle + spin,
                                 ),
                             )
-                        } else now.clips.getOrNull(now.indexAt(editor.playhead))?.let { c ->
+                        } else now.clips.getOrNull(now.indexAt(editor.playhead))?.let { editor.shown(it) }?.let { c ->
                             val zoom = (c.zoom * grow).coerceIn(1f, 6f)
                             // Filled or zoomed pictures can be slid; a fitted one stays centred.
                             val room = if (now.fill) zoom else zoom - 1f

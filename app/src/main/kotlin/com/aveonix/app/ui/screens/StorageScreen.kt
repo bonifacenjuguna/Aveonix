@@ -64,7 +64,7 @@ fun StorageScreen(model: AveonixViewModel) {
     BackHandler { if (model.confirmingDelete) model.keepAfterAll() else leave() }
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = leave) { Icon(Glyphs.Back, contentDescription = stringResource(R.string.back)) }
+            com.aveonix.app.ui.WordButton(leave, Glyphs.Back, stringResource(R.string.back))
             Text(
                 stringResource(
                     when (page) {
@@ -72,6 +72,8 @@ fun StorageScreen(model: AveonixViewModel) {
                         StoragePage.DUPLICATES -> R.string.duplicates
                         StoragePage.RECLAIM -> R.string.reclaim
                         StoragePage.CLEAN_UP -> R.string.clean_up
+                        StoragePage.SIZES -> R.string.folder_sizes
+                        StoragePage.ORGANISE -> R.string.organise
                     },
                 ),
                 style = MaterialTheme.typography.headlineSmall,
@@ -83,6 +85,8 @@ fun StorageScreen(model: AveonixViewModel) {
             StoragePage.RECLAIM -> Reclaim(model)
             StoragePage.DUPLICATES -> Duplicates(model)
             StoragePage.CLEAN_UP -> CleanUp(model)
+            StoragePage.SIZES -> FolderSizesPage(model)
+            StoragePage.ORGANISE -> OrganisePage(model)
         }
     }
 }
@@ -174,6 +178,13 @@ private fun Overview(model: AveonixViewModel) {
             Icon(Glyphs.Trash, null)
             Text(stringResource(R.string.clean_up), Modifier.weight(1f))
             Icon(Glyphs.Chevron, null, Modifier.size(18.dp), tint = muted)
+        }
+        listOf(Triple(StoragePage.SIZES, R.string.folder_sizes, Glyphs.Folder), Triple(StoragePage.ORGANISE, R.string.organise, Glyphs.Sort)).forEach { (page, title, icon) ->
+            Line({ model.storagePage = page }) {
+                Icon(icon, null)
+                Text(stringResource(title), Modifier.weight(1f))
+                Icon(Glyphs.Chevron, null, Modifier.size(18.dp), tint = muted)
+            }
         }
         Spacer(Modifier.height(120.dp))
     }

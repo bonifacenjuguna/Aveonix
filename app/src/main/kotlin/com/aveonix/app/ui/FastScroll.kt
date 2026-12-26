@@ -1,7 +1,5 @@
 package com.aveonix.app.ui
 
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -16,6 +14,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -143,21 +142,26 @@ private fun Modifier.fastScroll(
         val run = size.height - maxOf(now.under.toFloat(), floating.toPx()) - top * 2 - tall
         if (run <= 0f) return@drawWithContent
         val y = top + run * (now.above / (now.total - now.seen)).coerceIn(0f, 1f)
+        // A smooth swell out of the screen edge, with a pair of chevrons and nothing between.
         val x = size.width - wide
-        // A tab grown out of the edge: round on the left, square against the screen.
-        val tab = Path().apply {
-            addRoundRect(
-                RoundRect(x, y, size.width, y + tall, topLeftCornerRadius = CornerRadius(tall / 2), bottomLeftCornerRadius = CornerRadius(tall / 2)),
-            )
+        val edge = size.width
+        val flare = 14.dp.toPx()
+        val swell = Path().apply {
+            moveTo(edge, y - flare)
+            cubicTo(edge, y + flare * 0.4f, x, y, x, y + tall / 2)
+            cubicTo(x, y + tall, edge, y + tall - flare * 0.4f, edge, y + tall + flare)
+            close()
         }
-        drawPath(tab, if (held) accent else face, alpha)
-        val ink = (if (held) Color.Black else rest).copy(alpha = alpha)
+        drawPath(swell, if (held) accent else face, alpha)
+        val ink = if (held) Color.White else rest
         val mid = x + wide * 0.55f
         val arm = 4.5.dp.toPx()
+        val line = 2.dp.toPx()
         for (way in listOf(-1f, 1f)) {
             val tip = y + tall / 2 + way * 11.dp.toPx()
-            drawLine(ink, Offset(mid - arm, tip - way * arm), Offset(mid, tip), 2.dp.toPx(), StrokeCap.Round)
-            drawLine(ink, Offset(mid + arm, tip - way * arm), Offset(mid, tip), 2.dp.toPx(), StrokeCap.Round)
+            val foot = tip - way * arm
+            drawLine(ink, Offset(mid - arm, foot), Offset(mid, tip), line, StrokeCap.Round, alpha = alpha)
+            drawLine(ink, Offset(mid, tip), Offset(mid + arm, foot), line, StrokeCap.Round, alpha = alpha)
         }
     }
 }

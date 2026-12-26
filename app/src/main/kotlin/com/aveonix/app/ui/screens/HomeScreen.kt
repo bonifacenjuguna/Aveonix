@@ -2,6 +2,36 @@
 
 package com.aveonix.app.ui.screens
 
+import androidx.compose.foundation.layout.offset
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.floor
+import kotlin.math.sign
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.pager.HorizontalPager
@@ -46,27 +76,23 @@ fun HomeScreen(model: AveonixViewModel, onMenu: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(onClick = onMenu, shape = CircleShape, color = colors.surfaceContainerLow) {
-                Icon(Glyphs.Menu, stringResource(R.string.open_menu), Modifier.padding(10.dp), tint = colors.primary)
+        // Search sits where the name was, with the menu inside its left end.
+        Surface(onClick = model::openSearch, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), shape = CircleShape, color = colors.surfaceContainerLow) {
+            Row(Modifier.height(56.dp).padding(start = 4.dp, end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.IconButton(onClick = onMenu) { Icon(Glyphs.Menu, stringResource(R.string.open_menu), tint = colors.primary) }
+                Text(stringResource(R.string.search_files), Modifier.weight(1f).padding(start = 8.dp), color = colors.onSurfaceVariant, maxLines = 1)
+                Icon(Glyphs.Search, null, tint = colors.primary)
             }
-            Spacer(Modifier.weight(1f))
-            Text("Aveonix", style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.weight(1f))
-            Spacer(Modifier.width(44.dp))
         }
         if (model.hasAccess == false) AccessBeacon(com.aveonix.app.ui.rememberAccessRequest(model), Modifier.height(232.dp))
-        else {
-            Text(stringResource(R.string.recent), Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
-            RecentStack(model, Modifier.height(212.dp).fillMaxWidth())
-        }
-        Preview(model)
-        Surface(onClick = model::openSearch, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), shape = CircleShape, color = colors.surfaceContainerLow) {
-            Row(Modifier.height(54.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Glyphs.Search, null, tint = colors.primary)
-                Text(stringResource(R.string.search_files), Modifier.padding(start = 12.dp), color = colors.onSurfaceVariant)
+        else Row(Modifier.fillMaxWidth().height(272.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            StorageRing(model)
+            Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                Text(stringResource(R.string.recent), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+                RecentDeck(model, Modifier.height(244.dp).fillMaxWidth())
             }
         }
+        Preview(model)
         Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp)) {
             val first = listOf(FileKind.IMAGE, FileKind.AUDIO, FileKind.DOCUMENT, FileKind.VIDEO).map { kind ->
                 Category.entries.first { it.kind == kind && it != Category.DOWNLOADS }
@@ -104,35 +130,175 @@ fun HomeScreen(model: AveonixViewModel, onMenu: () -> Unit) {
     }
 }
 
-/** A coverflow: the centre stands tall while its neighbours turn away behind it. */
+/** Storage as an orbit: coloured arcs for what fills the phone, liquid inside, open at the foot. */
 @Composable
-private fun RecentStack(model: AveonixViewModel, modifier: Modifier) {
+private fun StorageRing(model: AveonixViewModel) {
+    val colors = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val volume = model.volumes.firstOrNull() ?: return
+    val total = remember(volume.path) { java.io.File(volume.path).totalSpace.coerceAtLeast(1L) }
+    val used = (1f - volume.free.toFloat() / total).coerceIn(0f, 1f)
+    val still = com.aveonix.app.ui.theme.LocalReducedMotion.current
+    val tints = listOf(Color(0xFF4F8CFF), Color(0xFFA855F7), Color(0xFFEC4899), Color(0xFFF59E0B), Color(0xFF10B981), Color(0xFF22D3EE), Color(0xFFF43F5E))
+    // Downloads is left out: its files are already counted by their kind.
+    val parts = Category.entries.filter { it != Category.DOWNLOADS }
+        .mapNotNull { c -> (if (c == Category.APPS) model.appBytes else model.sizes[c])?.takeIf { it > 0 }?.let { c to it } }
+        .sortedByDescending { it.second }.take(tints.size)
+
+    val rise = remember { Animatable(0f) }
+    LaunchedEffect(used) { rise.animateTo(1f, tween(if (still) 0 else 1400, easing = FastOutSlowInEasing)) }
+    var clock by remember { mutableFloatStateOf(0f) } // seconds; read only while drawing
+    LaunchedEffect(still) {
+        if (!still) { val from = withFrameNanos { it } - (clock * 1e9f).toLong(); while (true) withFrameNanos { clock = (it - from) / 1e9f } }
+    }
+    var shown by remember { mutableIntStateOf(0) } // 0 is free space, then each large category in turn
+    LaunchedEffect(parts.size) { while (true) { delay(3200); shown = (shown + 1) % (minOf(parts.size, 3) + 1) } }
+    val lit = (shown - 1).coerceAtMost(parts.lastIndex)
+
+    Column(Modifier.zIndex(1f).width(140.dp).background(colors.background, RoundedCornerShape(28.dp)).clip(RoundedCornerShape(28.dp)).tapOnly { model.select(Tab.STORAGE) }.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(140.dp), Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                val line = 4.dp.toPx()
+                val edge = 9.dp.toPx()
+                val box = Size(size.width - edge * 2, size.height - edge * 2)
+                val corner = Offset(edge, edge)
+                fun arc(color: Color, from: Float, sweep: Float, thick: Float) =
+                    drawArc(color, from, sweep, false, corner, box, style = Stroke(thick, cap = StrokeCap.Round))
+                arc(colors.onSurface.copy(alpha = 0.10f), 120f, 300f, line)
+                arc(colors.onSurface.copy(alpha = 0.35f), 120f, 300f * used * rise.value, line) // system and the rest
+                var from = 120f
+                parts.forEachIndexed { n, part ->
+                    val sweep = 300f * (part.second.toFloat() / total) * rise.value
+                    if (sweep > 4f) arc(tints[n], from + 2f, sweep - 4f, if (n == lit) line * 1.35f else line)
+                    from += sweep
+                }
+                // The liquid: two waves at different speeds inside a round window.
+                val radius = size.width / 2 - 21.dp.toPx()
+                val window = Path().apply { addOval(androidx.compose.ui.geometry.Rect(center, radius)) }
+                drawCircle(colors.surfaceContainerLowest, radius)
+                clipPath(window) {
+                    val level = center.y + radius - radius * 2 * used * rise.value
+                    for ((speed, alpha) in listOf(1.3f to 0.45f, -2.1f to 0.9f)) {
+                        val wave = Path().apply {
+                            moveTo(center.x - radius, center.y + radius)
+                            for (step in 0..24) {
+                                val part = step / 24f
+                                lineTo(center.x - radius + radius * 2 * part, level + sin(part * 6.6f + clock * speed) * 4.dp.toPx())
+                            }
+                            lineTo(center.x + radius, center.y + radius)
+                            close()
+                        }
+                        drawPath(wave, Brush.verticalGradient(listOf(Color(0xFF3B82F6), Color(0xFF6D28D9)), level, center.y + radius), alpha = alpha)
+                    }
+                }
+            }
+            // No backing card: large figures with a soft shadow read on both water and air.
+            val soft = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 3f), 10f)
+            val figure = (used * 100 * rise.value).toInt()
+            Text("$figure", color = Color.White, style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Black, shadow = soft))
+            Text("%", Modifier.offset(x = if (figure >= 100) 43.dp else 31.dp, y = (-7).dp), color = Color.White, style = MaterialTheme.typography.titleSmall.copy(shadow = soft))
+            Text("USED", Modifier.offset(y = 27.dp), color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 3.sp, shadow = soft))
+            // The phone's full size rests in the opening at the foot of the dial.
+            Text(
+                Formatter.formatShortFileSize(context, total),
+                Modifier.align(Alignment.BottomCenter).background(colors.surfaceContainerLow, CircleShape).padding(horizontal = 9.dp, vertical = 2.dp),
+                style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = colors.onSurfaceVariant,
+            )
+        }
+        // One headline at a time, matched to the arc it describes.
+        Crossfade(lit, Modifier.padding(top = 8.dp).height(52.dp).fillMaxWidth(), label = "fact") { n ->
+            val part = parts.getOrNull(n)
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(Formatter.formatShortFileSize(context, part?.second ?: volume.free), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).background(if (part == null) colors.onSurface.copy(alpha = 0.25f) else tints[n], CircleShape))
+                    Text(
+                        if (part == null) "Free" else stringResource(part.first.title),
+                        Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Recent pictures and videos as a deck. One number, how far through it we are, drives every card. */
+@Composable
+private fun RecentDeck(model: AveonixViewModel, modifier: Modifier) {
     val media = model.latest.entries.filter { it.key.kind == FileKind.IMAGE || it.key.kind == FileKind.VIDEO }
         .flatMap { it.value }.distinctBy { it.path }.sortedByDescending { it.modified }.take(14)
-    val state = rememberPagerState { media.size }
-    HorizontalPager(
-        state, modifier, contentPadding = PaddingValues(horizontal = 84.dp),
-        pageSpacing = (-18).dp, beyondViewportPageCount = 2, key = { media[it].path },
-    ) { page ->
-        val entry = media[page]
-        Box(
-            Modifier.zIndex(-abs(page - state.currentPage).toFloat()).fillMaxSize().padding(vertical = 6.dp)
-                .graphicsLayer {
-                    val away = ((state.currentPage - page) + state.currentPageOffsetFraction).coerceIn(-1.5f, 1.5f)
-                    val scale = 1f - 0.22f * abs(away)
-                    scaleX = scale
-                    scaleY = scale
-                    rotationY = 38f * away
-                    alpha = 1f - 0.3f * abs(away)
-                    cameraDistance = 9f * density
-                }
-                .clip(RoundedCornerShape(24.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                .tapOnly {
-                    val same = media.filter { it.kind == entry.kind }
-                    model.preview = same to same.indexOf(entry)
-                },
-        ) { Thumb(entry, Modifier.fillMaxSize(), 640) }
+    if (media.isEmpty()) return
+    val turn = remember { Animatable(0f) }
+    val top by remember { derivedStateOf { floor(turn.value).toInt() } }
+    var side by remember { mutableFloatStateOf(1f) } // which way the leaving card goes
+    var held by remember { mutableStateOf(false) }
+    var pulled by remember { mutableFloatStateOf(0f) }
+    var base by remember { mutableFloatStateOf(0f) }
+    var goal by remember { mutableFloatStateOf(0f) }
+    var releases by remember { mutableIntStateOf(0) }
+    var width by remember { mutableFloatStateOf(1f) }
+    val scope = rememberCoroutineScope()
+    val still = com.aveonix.app.ui.theme.LocalReducedMotion.current
+    LaunchedEffect(held, releases, still, media.size > 1) {
+        if (held) return@LaunchedEffect
+        // Finish the throw, or spring home.
+        turn.animateTo(goal, spring(dampingRatio = 0.9f, stiffness = 300f))
+        if (!still && media.size > 1) while (true) {
+            delay(1800)
+            side = 1f
+            goal = floor(turn.value) + 1f
+            turn.animateTo(goal, tween(620, easing = FastOutSlowInEasing))
+        }
+    }
+    Box(
+        modifier.onSizeChanged { width = it.width.toFloat().coerceAtLeast(1f) }.draggable(
+            rememberDraggableState { amount ->
+                pulled = (pulled + amount).coerceIn(-width, width)
+                if (pulled != 0f) side = sign(pulled)
+                val to = base + abs(pulled) / width
+                scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { turn.snapTo(to) }
+            },
+            Orientation.Horizontal,
+            enabled = media.size > 1,
+            onDragStarted = {
+                held = true
+                turn.stop()
+                base = floor(turn.value)
+                pulled = (turn.value - base) * width * side
+            },
+            onDragStopped = { speed ->
+                val go = abs(pulled) > width * 0.22f || speed * side > 700f
+                goal = if (go) base + 1f else base
+                held = false
+                releases++
+            },
+        ),
+    ) {
+        // Furthest first. The fourth card is invisible, so its picture is ready before it is needed.
+        for (card in top + 3 downTo top) {
+            val entry = media[card % media.size]
+            key(card) {
+                Box(
+                    Modifier.fillMaxSize().padding(start = 4.dp, end = 30.dp, top = 12.dp, bottom = 14.dp)
+                        .graphicsLayer {
+                            val d = card - turn.value // below zero is leaving, above is waiting
+                            val back = d.coerceAtLeast(0f)
+                            val gone = (-d).coerceIn(0f, 1f)
+                            translationX = back * 13.dp.toPx() + gone * side * size.width * 0.8f
+                            rotationZ = back * 5f + gone * side * 16f
+                            scaleX = 1f - 0.05f * back
+                            scaleY = scaleX
+                            alpha = if (d < 0f) (1f - gone * 1.25f).coerceAtLeast(0f) else if (d <= 2f) 1f - 0.18f * d else 0.64f * (3f - d).coerceAtLeast(0f)
+                        }
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .then(if (card == top) Modifier.tapOnly {
+                            val same = media.filter { it.kind == entry.kind }
+                            model.preview = same to same.indexOf(entry)
+                        } else Modifier),
+                ) { Thumb(entry, Modifier.fillMaxSize(), 640) }
+            }
+        }
     }
 }
 

@@ -84,7 +84,7 @@ fun CarryDock(
                     pluralStringResource(title, carry.paths.size, carry.paths.size),
                     Modifier.weight(1f).padding(start = 10.dp), style = MaterialTheme.typography.titleSmall,
                 )
-                IconButton(onClick = onCancel) { Icon(Glyphs.Close, stringResource(R.string.action_cancel), Modifier.size(20.dp)) }
+                com.aveonix.app.ui.WordButton(onCancel, Glyphs.Close, stringResource(R.string.action_cancel))
             }
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton(onClick = onNewFolder, Modifier.weight(1f).height(44.dp)) {

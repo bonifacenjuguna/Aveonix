@@ -68,6 +68,6 @@ fun AccessScreen(denied: Boolean, onGrant: () -> Unit, onLater: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
         )
         Allow(stringResource(if (denied) R.string.access_retry else R.string.access_grant), onGrant)
-        TextButton(onLater, Modifier.padding(top = 6.dp)) { Text("Not now") }
+        com.aveonix.app.ui.IconAct(onLater, Modifier.padding(top = 6.dp), label = "Not now")
     }
 }

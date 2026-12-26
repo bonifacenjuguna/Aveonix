@@ -222,15 +222,13 @@ fun AppsPage(model: AveonixViewModel) {
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton({ if (picked.isEmpty()) model.collection = null else picked = emptySet() }) {
-                    Icon(if (picked.isEmpty()) Glyphs.Back else Glyphs.Close, "Back")
-                }
+                com.aveonix.app.ui.WordButton({ if (picked.isEmpty()) model.collection = null else picked = emptySet() }, if (picked.isEmpty()) Glyphs.Back else Glyphs.Close, "Back")
                 Text(
                     if (picked.isEmpty()) "Apps" else "${picked.size} selected",
                     Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleLarge,
                 )
                 if (picked.isEmpty()) {
-                    IconButton({ query = if (query == null) "" else null }) { Icon(Glyphs.Search, "Search") }
+                    com.aveonix.app.ui.WordButton({ query = if (query == null) "" else null }, Glyphs.Search, "Search")
                     SortButton(
                         if (apk) SortOrder.entries.map(::sortLabel) else appSorts.map(::sortLabel) + RECENTLY_INSTALLED,
                         if (apk) apkSort else appSort,
@@ -245,12 +243,12 @@ fun AppsPage(model: AveonixViewModel) {
                         Item("Refresh", close) { resumed++ }
                     }
                 } else {
-                    IconButton({ share(chosen) }) { Icon(Glyphs.Share, "Share") }
-                    IconButton({
+                    com.aveonix.app.ui.WordButton({ share(chosen) }, Glyphs.Share, "Share")
+                    com.aveonix.app.ui.WordButton({
                         if (apk) model.askDelete(picked) else queue = chosen.filter { !it.system }.map { it.id }
                         if (!apk) picked = emptySet()
-                    }) { Icon(Glyphs.Trash, if (apk) "Delete" else "Uninstall") }
-                    IconButton({ picked = visible.map { it.id }.toSet() }) { Icon(Glyphs.SelectAll, "Select all") }
+                    }, Glyphs.Trash, if (apk) "Delete" else "Uninstall")
+                    com.aveonix.app.ui.WordButton({ picked = visible.map { it.id }.toSet() }, Glyphs.SelectAll, "Select all")
                 }
             }
             query?.let { text ->
@@ -272,6 +270,8 @@ fun AppsPage(model: AveonixViewModel) {
                 }
                 val rows = shown(all, if (page == 1) apkSort else appSort, page)
                 val scroll = rememberLazyListState()
+                var sortedBy by remember { mutableStateOf(appSort + apkSort * 100) }
+                LaunchedEffect(appSort + apkSort * 100) { if (sortedBy != appSort + apkSort * 100) { sortedBy = appSort + apkSort * 100; scroll.scrollToItem(0) } }
                 LazyColumn(Modifier.fillMaxSize().fastScroll(scroll), state = scroll, contentPadding = PaddingValues(bottom = 24.dp)) {
                     if (page == 0 && !model.usageAllowed) item {
                         // A flat line at the top, not a card.
@@ -281,7 +281,7 @@ fun AppsPage(model: AveonixViewModel) {
                                     Text("See real app sizes", style = MaterialTheme.typography.titleSmall)
                                     Text("Choose Aveonix, allow usage access, then come back.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                TextButton({ AppStats.openSettings(context) }) { Text("Turn on") }
+                                com.aveonix.app.ui.IconAct({ AppStats.openSettings(context) }, label = "Turn on")
                             }
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         }
@@ -322,9 +322,7 @@ fun AppsPage(model: AveonixViewModel) {
                                 Text(row.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             if (picked.isNotEmpty()) SelectMark(on)
-                            else IconButton({ if (page == 0) card = row else model.quick = row.id }) {
-                                Icon(Glyphs.More, "Options for ${row.name}")
-                            }
+                            else com.aveonix.app.ui.WordButton({ if (page == 0) card = row else model.quick = row.id }, Glyphs.More, "Options for ${row.name}")
                         }
                     }
                     }
@@ -368,7 +366,7 @@ fun AppsPage(model: AveonixViewModel) {
         fun bytes(n: Long) = Formatter.formatFileSize(context, n)
         AlertDialog(
             onDismissRequest = { details = null },
-            confirmButton = { TextButton({ details = null }) { Text("Close") } },
+            confirmButton = { com.aveonix.app.ui.IconAct({ details = null }, label = "Close") },
             title = { Text(row.name) },
             text = {
                 Text(
@@ -385,7 +383,7 @@ fun AppsPage(model: AveonixViewModel) {
 private fun Menu(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, items: @Composable (close: () -> Unit) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton({ open = true }) { Icon(icon, label) }
+        com.aveonix.app.ui.WordButton({ open = true }, icon, label)
         DropdownMenu(open, { open = false }) { items { open = false } }
     }
 }

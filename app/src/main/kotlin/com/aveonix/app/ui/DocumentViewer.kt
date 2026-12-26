@@ -72,7 +72,10 @@ fun DocumentViewer(model: AveonixViewModel) {
     val saved = remember { context.getSharedPreferences("reader", 0) }
     var swipe by remember { mutableStateOf(saved.getBoolean("swipe", false)) }
     var tone by remember { mutableStateOf(Tone.entries[saved.getInt("tone", 0).coerceIn(0, 2)]) }
-    Dialog({ model.document = null }, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    val editor = model.editor?.takeIf { it.path == path }
+    fun closeEditor() { model.editor = null }
+    // Back with unsaved work asks first.
+    Dialog({ if (editor == null) model.document = null else if (editor.dirty) editor.leaving = true else closeEditor() }, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         // A new file starts with its bar showing.
         var bars by remember(path) { mutableStateOf(true) }
         var source by remember(path) { mutableStateOf(false) }
@@ -83,9 +86,21 @@ fun DocumentViewer(model: AveonixViewModel) {
         val extension = FileKinds.extensionOf(path)
         val markdown = extension == "md" || extension == "markdown"
         val paged = extension == "pdf" || extension == "cbz" || extension in DocText.extensions
-        Immersive(!bars)
+        val scope = rememberCoroutineScope()
+        // Files lent by another app are temporary copies, so editing them would lose the work.
+        val editable = (markdown || FileKinds.isText(file.name)) && !path.startsWith(context.cacheDir.path)
+        fun edit() {
+            scope.launch {
+                val opened = withContext(Dispatchers.IO) { runCatching { TextSession.open(file) }.getOrNull() }
+                if (opened != null) model.editor = opened
+                else Toast.makeText(context, "Only UTF-8 text up to 300 KB can be edited", Toast.LENGTH_LONG).show()
+            }
+        }
+        Immersive(!bars && editor == null)
         Surface(Modifier.fillMaxSize()) {
-            Column(
+            if (editor != null) {
+                Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) { TextEditor(model, editor, ::closeEditor) }
+            } else Column(
                 Modifier.windowInsetsPadding(if (bars) WindowInsets.safeDrawing else WindowInsets.displayCutout),
             ) {
                 AnimatedVisibility(bars) {
@@ -98,6 +113,7 @@ fun DocumentViewer(model: AveonixViewModel) {
                         BarIcon(Glyphs.Share, "Share") {
                             if (!shareFiles(context, listOf(path))) model.show(R.string.share_failed)
                         }
+                        if (editable) BarIcon(Glyphs.Edit, "Edit") { edit() }
                         if (paged || markdown) {
                             BarIcon(if (tone == Tone.NIGHT) Glyphs.Moon else if (tone == Tone.SEPIA) Glyphs.Light else Glyphs.Sun, "Page colour: ${tone.label}") {
                                 tone = Tone.entries[(tone.ordinal + 1) % 3]

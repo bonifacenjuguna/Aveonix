@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.aveonix.app.AveonixViewModel
+import com.aveonix.app.ImageTool
 import com.aveonix.app.R
 import com.aveonix.app.StoragePage
 import com.aveonix.app.Tab
@@ -37,15 +38,14 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private class ToolEntry(val group: String, val name: String, val icon: ImageVector, val colours: List<Color> = Plain, val open: () -> Unit)
-
-private val Plain = listOf(Color(0xFFFFFFFF), Color(0xFFA9ADB8))
+private class ToolEntry(val group: String, val name: String, val icon: ImageVector, val colours: List<Color>, val open: () -> Unit)
 
 /** A searchable grid in named groups, so that new tools only need one line each. */
 @Composable
 fun ToolsScreen(model: AveonixViewModel, onMenu: () -> Unit) {
     var hidden by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
+    var pickingFor by remember { mutableStateOf<ImageTool?>(null) }
     var editing by remember { mutableStateOf<FileEntry?>(null) }
     var choosingSong by remember { mutableStateOf(false) }
     var studio by remember { mutableStateOf("") }
@@ -57,12 +57,17 @@ fun ToolsScreen(model: AveonixViewModel, onMenu: () -> Unit) {
     }
     val tools = listOf(
         ToolEntry("Create", "Photo editor", Glyphs.PhotoStudio, listOf(Color(0xFFFF4D8D), Color(0xFFFF7A45), Color(0xFFFFC53D))) { studio = "photo" },
-        ToolEntry("Create", "Audio editor", Glyphs.AudioStudio, listOf(Color(0xFF059669), Color(0xFF14B8A6), Color(0xFF38BDF8))) { studio = "audio" },
         ToolEntry("Create", "Video editor", Glyphs.VideoStudio, listOf(Color(0xFF7C5CFF), Color(0xFF3B82F6), Color(0xFF22D3EE))) { studio = "video" },
-        ToolEntry("Storage", stringResource(R.string.reclaim), Glyphs.Pie) { storage(StoragePage.RECLAIM) },
-        ToolEntry("Storage", stringResource(R.string.duplicates), Glyphs.Copy) { storage(StoragePage.DUPLICATES) },
-        ToolEntry("Storage", stringResource(R.string.clean_up), Glyphs.Trash) { storage(StoragePage.CLEAN_UP) },
-        ToolEntry("Privacy", stringResource(R.string.hidden_files), Glyphs.EyeOff) { hidden = true },
+        ToolEntry("Create", "Audio editor", Glyphs.AudioStudio, listOf(Color(0xFF059669), Color(0xFF14B8A6), Color(0xFF38BDF8))) { studio = "audio" },
+        ToolEntry("Create", "Resize & convert", Glyphs.Resize, listOf(Color(0xFFF59E0B), Color(0xFFEF4444))) { studio = "resize" },
+        ToolEntry("Create", "Images to PDF", Glyphs.Document, listOf(Color(0xFFEF4444), Color(0xFFEC4899))) { studio = "pdf" },
+        ToolEntry("Storage", stringResource(R.string.reclaim), Glyphs.Pie, listOf(Color(0xFF0EA5E9), Color(0xFF6366F1))) { storage(StoragePage.RECLAIM) },
+        ToolEntry("Storage", stringResource(R.string.duplicates), Glyphs.Copy, listOf(Color(0xFFA855F7), Color(0xFFEC4899))) { storage(StoragePage.DUPLICATES) },
+        ToolEntry("Storage", stringResource(R.string.clean_up), Glyphs.Trash, listOf(Color(0xFF65A30D), Color(0xFF10B981))) { storage(StoragePage.CLEAN_UP) },
+        ToolEntry("Storage", stringResource(R.string.folder_sizes), Glyphs.Folder, listOf(Color(0xFFEAB308), Color(0xFFF97316))) { storage(StoragePage.SIZES) },
+        ToolEntry("Storage", stringResource(R.string.organise), Glyphs.Sort, listOf(Color(0xFF06B6D4), Color(0xFF3B82F6))) { storage(StoragePage.ORGANISE) },
+        ToolEntry("Privacy", stringResource(R.string.hidden_files), Glyphs.EyeOff, listOf(Color(0xFF475569), Color(0xFF6366F1))) { hidden = true },
+        ToolEntry("Privacy", "Remove details", Glyphs.Wand, listOf(Color(0xFFF43F5E), Color(0xFF8B5CF6))) { studio = "clean" },
     ).filter { it.name.contains(query.trim(), ignoreCase = true) }
     if (hidden) {
         HiddenFiles(model) { hidden = false }
@@ -82,7 +87,7 @@ fun ToolsScreen(model: AveonixViewModel, onMenu: () -> Unit) {
                 items(list.size) { i ->
                     Column(Modifier.clickable { if (!model.needsAccess()) list[i].open() }.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(Modifier.size(56.dp).clip(CircleShape).background(Brush.linearGradient(list[i].colours)), Alignment.Center) {
-                            Icon(list[i].icon, null, Modifier.size(26.dp), tint = if (list[i].colours === Plain) Color(0xFF16171D) else Color.White)
+                            Icon(list[i].icon, null, Modifier.size(26.dp), tint = Color.White)
                         }
                         Text(list[i].name, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     }
@@ -99,8 +104,17 @@ fun ToolsScreen(model: AveonixViewModel, onMenu: () -> Unit) {
     if (studio == "video") Studio("video", "Video studio", emptyList(), { studio = "" }) {
         if (it == null) choosingVideo = true else model.videoEdit = it
     }
-    if (choosingVideo) Songs({ choosingVideo = false }, video = true) { choosingVideo = false; model.videoEdit = it }
-    if (picking) Photos({ picking = false }) { picking = false; editing = model.entry(it) }
+    if (studio == "resize") Studio("resize", "Resize & convert", emptyList(), { studio = "" }) { studio = ""; pickingFor = ImageTool.RESIZE }
+    if (studio == "pdf") Studio("pdf", "Images to PDF", emptyList(), { studio = "" }) { studio = ""; pickingFor = ImageTool.PDF }
+    if (studio == "clean") Studio("clean", "Remove details", emptyList(), { studio = "" }) { studio = ""; pickingFor = ImageTool.CLEAN }
+    if (choosingVideo) MediaPicker({ choosingVideo = false }, needsVideo = true) { all ->
+        choosingVideo = false
+        val first = all.first { !isPicture(it) }
+        model.videoExtra = all - first
+        model.videoEdit = first
+    }
+    if (picking) Photos({ picking = false }, many = false) { picking = false; editing = model.entry(it.first()) }
+    pickingFor?.let { tool -> Photos({ pickingFor = null }) { pickingFor = null; model.openImages(tool, it.map(File::getPath)) } }
     if (choosingSong) Songs({ choosingSong = false }) { choosingSong = false; model.audioEdit = it }
     editing?.let { entry ->
         Dialog({ editing = null }, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
@@ -111,8 +125,9 @@ fun ToolsScreen(model: AveonixViewModel, onMenu: () -> Unit) {
 
 /** The newest pictures on the phone. */
 @Composable
-private fun Photos(close: () -> Unit, pick: (File) -> Unit) {
+internal fun Photos(close: () -> Unit, many: Boolean = true, pick: (List<File>) -> Unit) {
     val context = LocalContext.current
+    var chosen by remember { mutableStateOf(listOf<String>()) }
     val paths by produceState<List<String>?>(null) {
         value = withContext(Dispatchers.IO) {
             runCatching {
@@ -128,24 +143,27 @@ private fun Photos(close: () -> Unit, pick: (File) -> Unit) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(close) { Icon(Glyphs.Close, "Close") }
-                    Text("Choose a photo", style = MaterialTheme.typography.titleLarge)
+                    com.aveonix.app.ui.WordButton(close, Glyphs.Close, "Close")
+                    Text(if (!many) "Choose a photo" else if (chosen.isEmpty()) "Choose photos" else "${chosen.size} selected", style = MaterialTheme.typography.titleLarge)
                 }
                 if (paths?.isEmpty() == true) Text("No photos found.", Modifier.padding(16.dp))
                 val grid = rememberLazyGridState()
-                LazyVerticalGrid(GridCells.Fixed(3), Modifier.fastScroll(grid), grid) {
+                LazyVerticalGrid(GridCells.Fixed(3), Modifier.weight(1f).fastScroll(grid), grid) {
                     items(paths.orEmpty().size) { i ->
                         val path = paths.orEmpty()[i]
-                        val thumb by produceState<Bitmap?>(null, path) {
-                            value = withContext(Dispatchers.IO) {
-                                runCatching { BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = 8 }) }.getOrNull()
+                        Box(Modifier.aspectRatio(1f).padding(1.dp).background(MaterialTheme.colorScheme.surfaceVariant).clickable {
+                            if (!many) pick(listOf(File(path))) else chosen = if (path in chosen) chosen - path else chosen + path
+                        }) {
+                            val file = File(path)
+                            Thumb(FileEntry(file.name, path, false, file.length(), file.lastModified(), null), Modifier.fillMaxSize(), max = 512)
+                            // The number is the order they were picked, which becomes the page order.
+                            if (path in chosen) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(26.dp).background(MaterialTheme.colorScheme.primary, CircleShape), Alignment.Center) {
+                                Text("${chosen.indexOf(path) + 1}", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelMedium)
                             }
-                        }
-                        Box(Modifier.aspectRatio(1f).padding(1.dp).background(MaterialTheme.colorScheme.surfaceVariant).clickable { pick(File(path)) }) {
-                            thumb?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                         }
                     }
                 }
+                if (many) Button({ pick(chosen.map(::File)) }, Modifier.fillMaxWidth().padding(16.dp).height(52.dp), enabled = chosen.isNotEmpty()) { Text("Continue") }
             }
         }
     }

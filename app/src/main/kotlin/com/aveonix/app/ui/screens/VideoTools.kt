@@ -84,12 +84,26 @@ internal fun ColumnScope.ToolPanel(sheet: Sheet, editor: VideoEditorState, pictu
     val project = editor.project
     // Without a tapped clip, the tools work on the one under the playhead.
     val clip = project.clips.firstOrNull { it.id == editor.clip } ?: project.clips.getOrNull(project.indexAt(editor.playhead)) ?: return
-    val title = project.titles.firstOrNull { it.id == editor.title }
+    val title = project.titles.firstOrNull { it.id == editor.title }?.let { editor.shown(it) }
     val track = project.tracks.firstOrNull { it.id == editor.track }
     when (sheet) {
         Sheet.EDIT -> {
             Pills {
                 Pill("Split", icon = Glyphs.Scissors) { editor.split() }
+                Pill("Push in", icon = Glyphs.Sparkles) { editor.zoomMove(clip, true) }
+                Pill("Pull out", icon = Glyphs.Sparkles) { editor.zoomMove(clip, false) }
+                if (clip.keys.isNotEmpty()) Pill("Clear keyframes", icon = Glyphs.Trash) { editor.change(editor.shown(clip).copy(keys = emptyList())) }
+                Pill("Cut before playhead", icon = Glyphs.Scissors) { editor.cut(true) }
+                Pill("Cut after playhead", icon = Glyphs.Scissors) { editor.cut(false) }
+                Pill("Frame back", icon = Glyphs.Previous) { editor.scrub(editor.playhead - 33) }
+                Pill("Frame forward", icon = Glyphs.Next) { editor.scrub(editor.playhead + 33) }
+                if (project.clips.size > 1) {
+                    Pill("Move earlier", icon = Glyphs.Back) { editor.shift(clip.id, -1) }
+                    Pill("Move later", icon = Glyphs.Chevron) { editor.shift(clip.id, 1) }
+                }
+                Pill("Reset clip", icon = Glyphs.Undo) {
+                    editor.change(clip.copy(speed = 1f, volume = 1f, look = Look.NONE, strength = 1f, values = emptyMap(), turns = 0, mirrored = false, zoom = 1f, panX = 0f, panY = 0f, keys = emptyList()))
+                }
                 Pill("Duplicate", icon = Glyphs.Copy) {
                     val twin = clip.copy(id = editor.newId(), cross = Cross.NONE)
                     editor.change(project.copy(clips = project.clips.toMutableList().apply { add(indexOf(clip) + 1, twin) }))
@@ -105,7 +119,7 @@ internal fun ColumnScope.ToolPanel(sheet: Sheet, editor: VideoEditorState, pictu
                 if (clip.photo) Pill("Slow zoom", clip.moving, icon = Glyphs.Sparkles) { act.move(clip, !clip.moving) }
                 Pill("Rotate", icon = Glyphs.Rotate) { editor.change(clip.copy(turns = (clip.turns + 1) % 4)) }
                 Pill("Mirror", clip.mirrored, icon = Glyphs.Flip) { editor.change(clip.copy(mirrored = !clip.mirrored)) }
-                Pill("Reset framing") { editor.change(clip.copy(zoom = 1f, panX = 0f, panY = 0f)) }
+                Pill("Reset framing") { editor.change(clip.copy(zoom = 1f, panX = 0f, panY = 0f, keys = emptyList())) }
                 Pill("Save picture", icon = Glyphs.Save) { act.savePicture() }
             }
             Hint("Hold a clip to reorder · pull its ends to trim · ◇ adds a transition")
@@ -126,11 +140,13 @@ internal fun ColumnScope.ToolPanel(sheet: Sheet, editor: VideoEditorState, pictu
         Sheet.SPEED -> {
             Drag(editor, "Speed ${"%.2f".format(clip.speed)}×", clip.speed, 0.25f..4f) { editor.live(clip.copy(speed = (it * 20).roundToInt() / 20f)) }
             Pills { listOf(0.25f, 0.5f, 1f, 1.5f, 2f, 4f).forEach { Pill("$it×", clip.speed == it) { editor.change(clip.copy(speed = it)) } } }
+            Pills { Pill("Speed on all clips", icon = Glyphs.Copy) { editor.change(project.copy(clips = project.clips.map { it.copy(speed = clip.speed) })) } }
         }
         Sheet.SOUND -> {
             Drag(editor, "Clip volume", clip.volume, 0f..2f) { editor.live(clip.copy(volume = it)) }
             Pills {
                 Pill("Mute", clip.volume == 0f) { editor.change(clip.copy(volume = if (clip.volume == 0f) 1f else 0f)) }
+                Pill("Volume on all clips", icon = Glyphs.Copy) { editor.change(project.copy(clips = project.clips.map { it.copy(volume = clip.volume) })) }
                 Pill("Mute all") { editor.change(project.copy(clips = project.clips.map { it.copy(volume = 0f) })) }
                 if (!clip.photo && clip.speed == 1f) Pill("Detach sound", icon = Glyphs.Audio) { act.extract(clip) }
             }
@@ -150,6 +166,10 @@ internal fun ColumnScope.ToolPanel(sheet: Sheet, editor: VideoEditorState, pictu
                 Drag(editor, "Fade out ${"%.1f".format(track.fadeOut / 1000f)}s", track.fadeOut.toFloat(), 0f..5000f) { editor.live(track.copy(fadeOut = it.toInt())) }
                 Pills {
                     Pill("Repeat to the end", track.loop) { editor.change(track.copy(loop = !track.loop)) }
+                    Pill("End at playhead") {
+                        val length = editor.playhead - track.start
+                        if (length >= 500) editor.change(track.copy(loop = false, to = (track.from + length).coerceAtMost(track.length)))
+                    }
                     Pill("Start at playhead") { editor.change(track.copy(start = editor.playhead.coerceAtMost((project.duration - 200).coerceAtLeast(0)))) }
                 }
             }
@@ -164,9 +184,12 @@ internal fun ColumnScope.ToolPanel(sheet: Sheet, editor: VideoEditorState, pictu
                 val words = !title.sticker && title.image == null
                 Pills {
                     if (words) Pill("Edit words") { act.type(title.id) }
+                    if (title.keys.isNotEmpty()) Pill("Clear keyframes", icon = Glyphs.Trash) { editor.change(title.copy(keys = emptyList())) }
+                    Pill("Show from here") { if (editor.playhead < title.end - 200) editor.change(title.copy(start = editor.playhead)) }
+                    Pill("Hide from here") { if (editor.playhead > title.start + 200) editor.change(title.copy(end = editor.playhead)) }
                     Pill("Whole video") { editor.change(title.copy(start = 0, end = project.duration)) }
                     Pill("Duplicate") {
-                        val twin = title.copy(id = editor.newId(), x = (title.x + 0.05f).coerceAtMost(1f), y = (title.y + 0.05f).coerceAtMost(1f))
+                        val twin = title.copy(id = editor.newId(), x = (title.x + 0.05f).coerceAtMost(1f), y = (title.y + 0.05f).coerceAtMost(1f), keys = title.keys.map { it.copy(x = it.x + 0.05f, y = it.y + 0.05f) })
                         editor.change(project.copy(titles = project.titles + twin))
                         editor.select(title = twin.id)
                     }

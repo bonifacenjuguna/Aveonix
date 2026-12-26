@@ -61,7 +61,7 @@ fun AppLockScreen(model: AveonixViewModel, onClose: () -> Unit) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding()) {
                 Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClose) { Icon(Glyphs.Back, stringResource(R.string.back_label)) }
+                    com.aveonix.app.ui.WordButton(onClose, Glyphs.Back, stringResource(R.string.back_label))
                     Text(stringResource(R.string.lock_app), style = MaterialTheme.typography.headlineSmall)
                 }
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp)) {
@@ -86,9 +86,7 @@ fun AppLockScreen(model: AveonixViewModel, onClose: () -> Unit) {
                     }
                     if (!secured) {
                         Text(stringResource(R.string.lock_need_phone), color = colors.error)
-                        TextButton({ runCatching { context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) } }) {
-                            Text(stringResource(R.string.lock_open_settings))
-                        }
+                        com.aveonix.app.ui.IconAct({ runCatching { context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) } }, label = stringResource(R.string.lock_open_settings))
                     }
                     AnimatedVisibility(lock.enabled) {
                         Column {

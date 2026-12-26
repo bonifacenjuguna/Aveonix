@@ -27,12 +27,13 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import java.io.File
 import kotlin.math.abs
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val Blue = Color(0xFF3B82F6)
 private val Gold = Color(0xFFFFD60A)
 
-private enum class Hold { SCRUB, CLIP_START, CLIP_END, TITLE, TITLE_START, TITLE_END, TRACK, TRACK_START, TRACK_END, REORDER }
+private enum class Hold { SCRUB, CLIP_START, CLIP_END, TITLE, TITLE_START, TITLE_END, TRACK, TRACK_START, TRACK_END, REORDER, KEY }
 
 /**
  * Ruler, clips, texts and music under a fixed playhead. Drag to move through time, pinch to zoom,
@@ -44,7 +45,20 @@ internal fun Timeline(editor: VideoEditorState, frames: Map<String, List<Pair<Lo
     val haptics = LocalHapticFeedback.current
     var scale by remember { mutableFloatStateOf(60f) } // dp per second
     var carried by remember { mutableStateOf<Pair<Long, Float>?>(null) } // clip id and finger position
+    var dropping by remember { mutableStateOf(false) } // a carried clip is over the layer row
     val fling = remember { Animatable(0f) }
+    var tip by remember { mutableStateOf<Pair<Float, String>?>(null) } // length shown while dragging
+
+    /** Scrubs, with a tick on passing a cut or reaching either end. */
+    fun scrubTo(time: Long) {
+        val before = editor.playhead
+        editor.scrub(time)
+        val after = editor.playhead
+        if (before == after) return
+        val project = editor.project
+        val cut = project.clips.indices.drop(1).any { (before < project.startOf(it)) != (after < project.startOf(it)) }
+        if (cut || after == 0L || after == project.duration) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
 
     Canvas(
         modifier.fillMaxWidth().height(178.dp).clipToBounds().pointerInput(Unit) {
@@ -69,11 +83,18 @@ internal fun Timeline(editor: VideoEditorState, frames: Map<String, List<Pair<Lo
                 var index = -1
                 var track: Track? = null
                 var cross: Clip? = null
+                var snapped = -1L
                 /** Pulls a moment onto a nearby cut or the playhead. */
                 fun snap(time: Long): Long {
-                    val points = editor.project.clips.indices.map { editor.project.startOf(it) } + editor.project.duration + editor.playhead
+                    val now = editor.project
+                    val others = now.titles.filter { it.id != title?.id }.flatMap { listOf(it.start, it.end) } +
+                        now.tracks.filter { it.id != track?.id }.flatMap { listOf(it.start, it.end(now.duration)) }
+                    val points = now.clips.indices.map { now.startOf(it) } + now.duration + editor.playhead + others
                     val near = points.minBy { abs(it - time) }
-                    return if (abs(near - time) * perMs() < 8.dp.toPx()) near else time
+                    val caught = abs(near - time) * perMs() < 8.dp.toPx()
+                    if (caught && near != snapped) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    snapped = if (caught) near else -1L
+                    return if (caught) near else time
                 }
                 if (lane == 3 || lane == 4) {
                     val at = timeAt(down.position.x)
@@ -108,13 +129,24 @@ internal fun Timeline(editor: VideoEditorState, frames: Map<String, List<Pair<Lo
                         if (title != null && title.id == editor.title) hold = Hold.TITLE
                     }
                 }
+                        // A diamond under the finger wins: tap to go there, drag to retime it.
+                var keyAt = 0L
+                val keyRow = (if (editor.keyTitle() != null) 108 else 72).dp.toPx()
+                val key = editor.marks().minByOrNull { abs(x(it.first) - down.position.x) }
+                    ?.takeIf { abs(x(it.first) - down.position.x) < 16.dp.toPx() && abs(y - keyRow) < 13.dp.toPx() }
+                if (key != null) {
+                    hold = Hold.KEY
+                    keyAt = key.second.at
+                    cross = null
+                    editor.keyClip()?.let { editor.select(clip = it.id) }
+                }
                 val clip = project.clips.getOrNull(index)
                 val velocity = VelocityTracker()
                 var moved = false
                 var pinched = false
 
                 // Holding still on a clip picks it up.
-                if (lane == 1 && hold == Hold.SCRUB && clip != null && cross == null) {
+                if (hold == Hold.SCRUB && cross == null && ((lane == 1 && clip != null) || title != null || track != null)) {
                     val early = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
                         while (true) {
                             val event = awaitPointerEvent()
@@ -124,51 +156,52 @@ internal fun Timeline(editor: VideoEditorState, frames: Map<String, List<Pair<Lo
                         true
                     }
                     if (early == null) {
-                        hold = Hold.REORDER
-                        carried = clip.id to down.position.x
-                        editor.select(clip = clip.id)
+                        when {
+                            title != null -> { hold = Hold.TITLE; editor.select(title = title.id) }
+                            track != null -> { hold = Hold.TRACK; editor.select(track = track.id) }
+                            clip != null -> { hold = Hold.REORDER; carried = clip.id to down.position.x; editor.select(clip = clip.id) }
+                        }
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     }
                 }
+                var slot = index // where a carried clip would land
+                var stopped = false
+                /** A firm tap the moment a trim runs out of footage. */
+                fun limit(wanted: Long, got: Long): Long {
+                    if (wanted != got && !stopped) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    stopped = wanted != got
+                    return got
+                }
                 if (hold != Hold.SCRUB) editor.begin()
                 var last = down.position.x
+                var lastY = down.position.y
                 var total = 0f
-                while (true) {
-                    val event = awaitPointerEvent()
-                    val fingers = event.changes.count { it.pressed }
-                    if (fingers == 0) break
-                    if (fingers >= 2) {
-                        pinched = true
-                        scale = (scale * event.calculateZoom()).coerceIn(6f, 400f)
-                        event.changes.forEach { it.consume() }
-                        continue
-                    }
-                    if (pinched) continue
-                    val change = event.changes.firstOrNull { it.id == down.id } ?: continue
-                    if (!moved && abs(change.position.x - down.position.x) < viewConfiguration.touchSlop) continue
-                    val dx = change.position.x - if (moved) last else down.position.x
-                    moved = true
-                    last = change.position.x
-                    total = change.position.x - down.position.x
-                    change.consume()
-                    val shift = (total / perMs()).toLong()
+                val head = editor.playhead
+                var auto = 0L // how far the edges have scrolled the timeline during this drag
+                fun apply() {
+                    val shift = (total / perMs()).toLong() + auto
                     when (hold) {
-                        Hold.SCRUB -> {
-                            velocity.addPosition(change.uptimeMillis, change.position)
-                            editor.scrub(editor.playhead - (dx / perMs()).toLong())
-                        }
+                        Hold.SCRUB -> {}
+                        Hold.KEY -> key?.let { keyAt = editor.moveKey(keyAt, snap(it.first + shift)) }
                         Hold.CLIP_START -> clip?.let { c ->
-                            editor.live(c.copy(from = (c.from + (shift * c.speed).toLong()).coerceIn(0, c.to - 200)))
+                            val wanted = c.from + (shift * c.speed).toLong()
+                            editor.live(c.copy(from = limit(wanted, wanted.coerceIn(0, c.to - 200))))
                         }
                         Hold.CLIP_END -> clip?.let { c ->
-                            editor.live(c.copy(to = (c.to + (shift * c.speed).toLong()).coerceIn(c.from + 200, c.length)))
+                            val wanted = c.to + (shift * c.speed).toLong()
+                            editor.live(c.copy(to = limit(wanted, wanted.coerceIn(c.from + 200, c.length))))
                         }
                         Hold.TITLE -> title?.let { t ->
                             val wide = t.end - t.start
                             val start = snap(t.start + shift).coerceIn(0, (editor.project.duration - wide).coerceAtLeast(0))
                             editor.live(t.copy(start = start, end = start + wide))
                         }
-                        Hold.TITLE_START -> title?.let { editor.live(it.copy(start = snap(it.start + shift).coerceIn(0, it.end - 300))) }
+                        Hold.TITLE_START -> title?.let {
+                            // A layer's front trims into its video, and cannot go back past the file's start.
+                            val earliest = if (it.from >= 0) (it.start - it.from).coerceAtLeast(0) else 0L
+                            val start = snap(it.start + shift).coerceIn(earliest, it.end - 300)
+                            editor.live(it.copy(start = start, from = if (it.from >= 0) it.from + start - it.start else it.from))
+                        }
                         Hold.TITLE_END -> title?.let { editor.live(it.copy(end = snap(it.end + shift).coerceIn(it.start + 300, maxOf(editor.project.duration, it.start + 300)))) }
                         Hold.TRACK -> track?.let {
                             editor.live(it.copy(start = snap(it.start + shift).coerceIn(0, (editor.project.duration - 200).coerceAtLeast(0))))
@@ -182,24 +215,111 @@ internal fun Timeline(editor: VideoEditorState, frames: Map<String, List<Pair<Lo
                             val to = (it.from + (snap(it.end(editor.project.duration) + shift) - it.start)).coerceAtLeast(it.from + 500).coerceAtMost(it.length)
                             editor.live(it.copy(to = to, loop = false))
                         }
-                        Hold.REORDER -> carried = carried?.first?.let { it to change.position.x }
+                        Hold.REORDER -> carried?.first?.let { id ->
+                            carried = id to last
+                            val below = lastY > 90.dp.toPx() && editor.project.clips.size > 1
+                            if (below != dropping) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            dropping = below
+                            val now = editor.project
+                            val to = now.clips.indices.count { now.clips[it].id != id && now.startOf(it) + now.clips[it].duration / 2 < timeAt(last) }
+                            if (to != slot) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            slot = to
+                        }
+                    }
+                    val now = editor.project
+                    // A trimmed front keeps its handle under the finger.
+                    val removed = if (hold == Hold.CLIP_START) clip?.let { c -> now.clips.firstOrNull { it.id == c.id }?.let { c.duration - it.duration } } ?: 0L else 0L
+                    if (hold != Hold.REORDER) editor.scrub(head + auto - removed)
+                    val length = when (hold) {
+                        Hold.CLIP_START, Hold.CLIP_END -> now.clips.firstOrNull { it.id == clip?.id }?.duration
+                        Hold.TITLE_START, Hold.TITLE_END, Hold.TITLE -> now.titles.firstOrNull { it.id == title?.id }?.let { if (hold == Hold.TITLE) it.start else it.end - it.start }
+                        Hold.TRACK_START, Hold.TRACK_END, Hold.TRACK -> now.tracks.firstOrNull { it.id == track?.id }?.let { if (hold == Hold.TRACK) it.start else it.end(now.duration) - it.start }
+                        else -> null
+                    }
+                    tip = length?.let { last to "%.1fs".format(it / 1000f) }
+                    // A layer carried up onto the strip goes back to being a clip.
+                    if (hold == Hold.TITLE && (title?.from ?: -1L) >= 0) {
+                        val above = lastY < 80.dp.toPx()
+                        if (above != dropping) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        dropping = above
+                        if (above) tip = last to "Join"
                     }
                 }
+                // Resting a dragged thing near either side scrolls on.
+                val edges = scope.launch {
+                    while (true) {
+                        delay(16)
+                        if (hold == Hold.SCRUB || !moved || pinched) continue
+                        val zone = 36.dp.toPx()
+                        val pull = if (last < zone) -(1f - last / zone) else if (last > size.width - zone) 1f - (size.width - last) / zone else 0f
+                        if (pull == 0f) continue
+                        val before = editor.playhead
+                        val step = (pull.coerceIn(-1f, 1f) * 8.dp.toPx() / perMs()).toLong()
+                        scrubTo(before + step)
+                        auto += editor.playhead - before
+                        apply()
+                    }
+                }
+                try {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val fingers = event.changes.count { it.pressed }
+                        if (fingers == 0) break
+                        if (fingers >= 2) {
+                            pinched = true
+                            scale = (scale * event.calculateZoom()).coerceIn(6f, 400f)
+                            event.changes.forEach { it.consume() }
+                            continue
+                        }
+                        if (pinched) continue
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: continue
+                        val dragged = if (hold == Hold.REORDER || (hold == Hold.TITLE && (title?.from ?: -1L) >= 0)) (change.position - down.position).getDistance() else abs(change.position.x - down.position.x)
+                        if (!moved && dragged < viewConfiguration.touchSlop) continue
+                        val dx = change.position.x - if (moved) last else down.position.x
+                        moved = true
+                        last = change.position.x
+                        lastY = change.position.y
+                        total = change.position.x - down.position.x
+                        change.consume()
+                        if (hold != Hold.SCRUB) { apply(); continue }
+                        velocity.addPosition(change.uptimeMillis, change.position)
+                        scrubTo(editor.playhead - (dx / perMs()).toLong())
+                    }
+                } finally {
+                    edges.cancel()
+                }
+                tip = null
+                if (hold == Hold.TITLE && dropping) editor.project.titles.firstOrNull { it.id == title?.id }?.let {
+                    editor.change(editor.project.landed(it, editor.newId(), timeAt(last)))
+                    editor.select()
+                }
+                dropping = false
                 if (hold == Hold.REORDER) {
-                    carried?.let { (id, at) ->
+        carried?.let { (id, at) ->
                         val time = timeAt(at)
                         val now = editor.project
                         // Its new place is after every other clip whose middle the finger has passed.
                         val to = now.clips.indices.count { now.clips[it].id != id && now.startOf(it) + now.clips[it].duration / 2 < time }
-                        if (moved) editor.reorder(id, to)
+                        val piece = now.clips.firstOrNull { it.id == id }
+                        if (moved && dropping && piece != null) {
+                            // Off the main strip and onto a layer, where the finger let go.
+                            val rest = now.copy(clips = now.clips - piece)
+                            val wide = piece.to - piece.from
+                            val start = (time - wide / 2).coerceIn(0, (rest.duration - wide).coerceAtLeast(0))
+                            val layer = Title(editor.newId(), "▶ Layer", true, start, start + wide, x = 0.72f, y = 0.28f, size = 0.4f, image = piece.path, from = piece.from, volume = piece.volume)
+                            editor.change(rest.copy(titles = rest.titles + layer))
+                            editor.select(title = layer.id)
+                        } else if (moved) editor.reorder(id, to)
                     }
                     carried = null
+                    dropping = false
                     editor.end()
                 } else if (hold != Hold.SCRUB) {
                     editor.end()
                 }
                 if (!moved && !pinched && hold != Hold.REORDER) {
                     when {
+                        key != null -> editor.scrub(key.first)
                         cross != null -> editor.select(cross = cross.id)
                         lane == 1 && clip != null -> editor.select(clip = clip.id)
                         lane == 2 && title != null -> editor.select(title = title.id)
@@ -213,7 +333,7 @@ internal fun Timeline(editor: VideoEditorState, frames: Map<String, List<Pair<Lo
                     scope.launch {
                         fling.snapTo(0f)
                         fling.animateDecay(speed, exponentialDecay(1.5f)) {
-                            editor.scrub(editor.playhead - ((value - before) / perMs()).toLong())
+                            scrubTo(editor.playhead - ((value - before) / perMs()).toLong())
                             before = value
                         }
                     }
@@ -284,7 +404,7 @@ internal fun Timeline(editor: VideoEditorState, frames: Map<String, List<Pair<Lo
             val left = x(t.start)
             val wide = (t.end - t.start) * perMs
             val on = t.id == editor.title
-            drawRoundRect(if (on) Blue else Color(0xFF5B3FA8), Offset(left, row), Size(wide, 28.dp.toPx()), CornerRadius(6.dp.toPx()))
+            drawRoundRect(if (on) Blue else if (t.from >= 0) Color(0xFF0F766E) else Color(0xFF5B3FA8), Offset(left, row), Size(wide, 28.dp.toPx()), CornerRadius(6.dp.toPx()))
             drawIntoCanvas {
                 it.nativeCanvas.save()
                 it.nativeCanvas.clipRect(left, row, left + wide, row + 28.dp.toPx())
@@ -312,8 +432,61 @@ internal fun Timeline(editor: VideoEditorState, frames: Map<String, List<Pair<Lo
             }
             drawLine(Color.Black, at - Offset(4.dp.toPx(), 0f), at + Offset(4.dp.toPx(), 0f), 2.dp.toPx())
         }
-        carried?.let { (_, at) ->
-            drawRoundRect(Blue.copy(alpha = 0.85f), Offset(at - high / 2, top - 4.dp.toPx()), Size(high, high), CornerRadius(10.dp.toPx()))
+        // Keyframes: joined by a line, white and larger under the playhead.
+        val marks = editor.marks()
+        val keyRow = (if (editor.keyTitle() != null) 108 else 72).dp.toPx()
+        if (marks.size > 1) drawLine(Gold, Offset(x(marks.first().first), keyRow), Offset(x(marks.last().first), keyRow), 2.dp.toPx())
+        marks.forEach { (time, key) ->
+            val at = Offset(x(time), keyRow)
+            val here = kotlin.math.abs(time - editor.playhead) <= 100
+            val half = (if (here) 7 else 5).dp.toPx()
+            rotate(45f, at) {
+                drawRect(Color.Black, at - Offset(half + 1.5.dp.toPx(), half + 1.5.dp.toPx()), Size(half * 2 + 3.dp.toPx(), half * 2 + 3.dp.toPx()))
+                drawRect(if (here) Color.White else Gold, at - Offset(half, half), Size(half * 2, half * 2))
+            }
+            // A square-off mark shows where the picture jumps instead of gliding.
+            if (key.ease == Ease.HOLD) drawLine(Color.White, at + Offset(9.dp.toPx(), -6.dp.toPx()), at + Offset(9.dp.toPx(), 6.dp.toPx()), 2.dp.toPx())
+        }
+        carried?.let { (id, at) ->
+            val time = editor.playhead + ((at - size.width / 2) / perMs).toLong()
+            val rest = project.clips.filter { it.id != id }
+            val to = project.clips.indices.count { project.clips[it].id != id && project.startOf(it) + project.clips[it].duration / 2 < time }
+            val moving = project.clips.firstOrNull { it.id == id }
+            val from = project.clips.indexOfFirst { it.id == id }
+            // The line sits on the boundary, counted with the carried clip still in place.
+            val slot = if (to > from) to + 1 else to
+            if (moving != null && to <= rest.size) drawRect(Color.White, Offset(x(project.startOf(slot)) - 2.dp.toPx(), top - 4.dp.toPx()), Size(4.dp.toPx(), high + 8.dp.toPx()))
+            // The clip itself comes up off the strip: its own frames, on the same line.
+            if (moving != null) {
+                val wide = (moving.duration * perMs).coerceIn(high, high * 2)
+                val left = at - wide / 2
+                val up = if (dropping) 82.dp.toPx() else top - 8.dp.toPx()
+                val round = CornerRadius(8.dp.toPx())
+                drawRoundRect(Color.Black.copy(alpha = 0.45f), Offset(left, up + 8.dp.toPx()), Size(wide, high), round)
+                drawRoundRect(Color(0xFF26262B), Offset(left, up), Size(wide, high), round)
+                val picture = frames[moving.path].orEmpty().minByOrNull { abs(it.first - moving.from) }?.second
+                if (picture != null) drawIntoCanvas {
+                    val canvas = it.nativeCanvas
+                    val shape = android.graphics.Path().apply { addRoundRect(left, up, left + wide, up + high, round.x, round.y, android.graphics.Path.Direction.CW) }
+                    val side = minOf(picture.width, picture.height)
+                    val cut = android.graphics.Rect((picture.width - side) / 2, (picture.height - side) / 2, (picture.width + side) / 2, (picture.height + side) / 2)
+                    canvas.save()
+                    canvas.clipPath(shape)
+                    var tile = left
+                    while (tile < left + wide) {
+                        canvas.drawBitmap(picture, cut, android.graphics.RectF(tile, up, tile + high, up + high), null)
+                        tile += high
+                    }
+                    canvas.restore()
+                }
+                drawRoundRect(Color.White, Offset(left, up), Size(wide, high), round, style = Stroke(2.dp.toPx()))
+                label(if (dropping) "Drop as layer" else "%.1fs".format(moving.duration / 1000f), left + 6.dp.toPx(), up + high - 6.dp.toPx(), true)
+            }
+        }
+        tip?.let { (at, value) ->
+            val left = (at - 24.dp.toPx()).coerceIn(0f, size.width - 48.dp.toPx())
+            drawRoundRect(Color.Black, Offset(left, 0f), Size(48.dp.toPx(), 20.dp.toPx()), CornerRadius(6.dp.toPx()))
+            label(value, left + 8.dp.toPx(), 14.dp.toPx(), true)
         }
         drawLine(Gold, Offset(size.width / 2, 0f), Offset(size.width / 2, size.height), 2.dp.toPx())
     }

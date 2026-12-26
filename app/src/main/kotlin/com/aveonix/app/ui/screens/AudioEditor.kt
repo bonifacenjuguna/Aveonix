@@ -93,9 +93,7 @@ private fun AudioEditor(model: AveonixViewModel, file: File, close: () -> Unit, 
     var artist by remember { mutableStateOf("") }
     var album by remember { mutableStateOf("") }
     var cover by remember { mutableStateOf<ByteArray?>(null) }
-    val choose = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        uri?.let { cover = context.contentResolver.openInputStream(it)?.use { stream -> stream.readBytes() } }
-    }
+    var picking by remember { mutableStateOf(false) }
     var tab by remember { mutableIntStateOf(0) }
     var original by remember { mutableStateOf<MediaPlayer?>(null) }
     var progress by remember { mutableStateOf<Float?>(null) }
@@ -276,18 +274,22 @@ private fun AudioEditor(model: AveonixViewModel, file: File, close: () -> Unit, 
             }
         }
     }
+    if (picking) Photos({ picking = false }, many = false) { files ->
+        picking = false
+        scope.launch { withContext(Dispatchers.IO) { coverBytes(files.first()) }?.let { cover = it } ?: run { message = "Could not read that picture" } }
+    }
     if (confirm && progress != null) AlertDialog(
         onDismissRequest = { confirm = false },
         title = { Text("Stop working?") },
         text = { Text("The unfinished file will be removed.") },
-        confirmButton = { TextButton({ cancel.set(true); confirm = false }) { Text("Stop") } },
-        dismissButton = { TextButton({ confirm = false }) { Text("Keep going") } },
+        confirmButton = { com.aveonix.app.ui.IconAct({ cancel.set(true); confirm = false }, label = "Stop") },
+        dismissButton = { com.aveonix.app.ui.IconAct({ confirm = false }, label = "Keep going") },
     )
     if (exporting) AlertDialog(
         onDismissRequest = { exporting = false },
         title = { Text("Save a copy") },
-        confirmButton = { TextButton({ save() }) { Text("Save") } },
-        dismissButton = { TextButton({ exporting = false }) { Text("Cancel") } },
+        confirmButton = { com.aveonix.app.ui.IconAct({ save() }, label = "Save") },
+        dismissButton = { com.aveonix.app.ui.IconAct({ exporting = false }, label = "Cancel") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(name, { name = it }, label = { Text("File name") }, singleLine = true)
@@ -302,8 +304,8 @@ private fun AudioEditor(model: AveonixViewModel, file: File, close: () -> Unit, 
                     val art = remember(cover) { cover?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } }
                     art?.let { Image(it, "Cover art", Modifier.padding(top = 8.dp).size(96.dp)) }
                     Row {
-                        TextButton({ choose.launch("image/*") }) { Text("Choose cover") }
-                        if (cover != null) TextButton({ cover = null }) { Text("Remove") }
+                        com.aveonix.app.ui.IconAct({ picking = true }, label = "Choose cover")
+                        if (cover != null) com.aveonix.app.ui.IconAct({ cover = null }, label = "Remove")
                     }
                 } else Text("Lossless, larger file. Tags and cover are kept in M4A and MP3 only.")
             }
@@ -312,7 +314,7 @@ private fun AudioEditor(model: AveonixViewModel, file: File, close: () -> Unit, 
 
     Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton({ if (progress != null) confirm = true else close() }) { Icon(Glyphs.Close, "Close", tint = Color.White) }
+            com.aveonix.app.ui.WordButton({ if (progress != null) confirm = true else close() }, Glyphs.Close, "Close", tint = Color.White)
             Text("Audio editor", Modifier.weight(1f).padding(start = 8.dp), color = Color.White, style = MaterialTheme.typography.titleLarge)
             ExportButton(enabled = length != null, label = if (progress != null) "Cancel" else "Export") {
                 if (progress != null) confirm = true else { stop(); message = null; exporting = true }
@@ -378,7 +380,7 @@ private fun AudioEditor(model: AveonixViewModel, file: File, close: () -> Unit, 
             progress?.let {
                 LinearProgressIndicator({ it }, Modifier.fillMaxWidth(), color = Accent)
                 Text("Working…", color = Grey)
-                TextButton({ confirm = true }) { Text("Cancel") }
+                com.aveonix.app.ui.IconAct({ confirm = true }, label = "Cancel")
             }
             message?.let { Text(it, color = Color.White) }
         }
@@ -403,6 +405,7 @@ private fun AudioEditor(model: AveonixViewModel, file: File, close: () -> Unit, 
                         Chip("Start here", Glyphs.PlayLine) { trim(at, end) }
                         Chip("End here", Glyphs.NextLine) { trim(start, at) }
                         Chip("Whole song", Glyphs.Repeat) { trim(0, total) }
+                        Chip("Cover art", Glyphs.PhotoStudio, cover != null) { picking = true }
                     }
                 }
                 1 -> Chips {
@@ -511,7 +514,7 @@ internal fun Songs(close: () -> Unit, video: Boolean = false, pick: (String) -> 
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(close) { Icon(Glyphs.Back, "Back") }
+                    com.aveonix.app.ui.WordButton(close, Glyphs.Back, "Back")
                     Text(if (video) "Choose a video" else "Choose a song", style = MaterialTheme.typography.titleLarge)
                 }
                 OutlinedTextField(

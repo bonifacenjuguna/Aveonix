@@ -70,7 +70,7 @@ internal fun VaultViewer(model: AveonixViewModel, item: VaultItem, back: () -> U
     Column(Modifier.fillMaxSize()) {
         VaultBar(item.name, back) {
             Box {
-                IconButton({ menu = true }) { Icon(Glyphs.More, "More") }
+                com.aveonix.app.ui.WordButton({ menu = true }, Glyphs.More, "More")
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem({ Text("Move out") }, { menu = false; model.vault.moveOut(listOf(item)); back() })
                     DropdownMenuItem({ Text("Info") }, { menu = false; info = true })

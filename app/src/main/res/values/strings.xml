@@ -136,9 +136,6 @@
     <string name="show_hidden">Show hidden files</string>
     <string name="others">Others</string>
     <string name="batch_rename">Rename all</string>
-    <string name="base_name">New base name</string>
-    <string name="renamed_all">Renamed</string>
-    <string name="renamed_some">Some names were taken and left unchanged</string>
     <string name="back">Back</string>
     <string name="play_all">Play all</string>
     <string name="shuffle">Shuffle</string>
@@ -215,7 +212,7 @@
     <string name="more_label">More</string>
     <string name="no_tracks">No other tracks found.</string>
     <string name="off">Off</string>
-    <string name="no_subtitles">No subtitles found. Put an .srt or .vtt file in the same folder.</string>
+    <string name="no_subtitles">No subtitles found. Put a subtitle file in the same folder.</string>
     <string name="sync">Delay %1$.2f s</string>
     <string name="text_size">Text size</string>
     <string name="text_background">Text background</string>
@@ -342,4 +339,22 @@
     <string name="open_source">Open source licences</string>
     <string name="open_in_editor">Open in editor</string>
     <string name="shortcut_trash">Trash</string>
+    <string name="folder_sizes">Folder sizes</string>
+    <string name="organise">Organise Downloads</string>
+    <string name="menu_show_sizes">Show folder sizes</string>
+    <string name="menu_hide_sizes">Hide folder sizes</string>
+    <string name="audio_import">Import audio file</string>
+    <string name="audio_bad">Couldn’t play that audio file</string>
+    <string name="mute_audio">Mute audio</string>
+    <string name="position_up">Height</string>
+    <string name="black">Black</string>
+    <string name="white">White</string>
+    <string name="pick_title">Choose a file</string>
+    <string name="pick_blocked">Needs file access, with app lock off</string>
+    <string name="set_as">Set as</string>
+    <string name="ringtone">Ringtone</string>
+    <string name="message_tone">Message tone</string>
+    <string name="alarm_tone">Alarm</string>
+    <string name="set_as_done">Sound set</string>
+    <string name="set_as_allow">Allow this, then choose Set as again</string>
 </resources>

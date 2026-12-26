@@ -1,0 +1,5 @@
+<resources>
+    <color name="widget_face">#F2F3F7</color>
+    <color name="widget_ink">#16161A</color>
+    <color name="widget_accent">#2F6FEB</color>
+</resources>

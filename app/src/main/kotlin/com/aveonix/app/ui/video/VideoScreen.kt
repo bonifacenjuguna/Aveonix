@@ -278,15 +278,15 @@ fun VideoScreen(model: AveonixViewModel) {
             val words = video.subtitle
             if (words.isNotEmpty()) Text(
                 words,
-                Modifier.align(Alignment.BottomCenter)
+                Modifier.align(androidx.compose.ui.BiasAlignment(video.textX, 1f - 2f * video.textUp))
                     .padding(horizontal = 16.dp, vertical = if (full && controls) 150.dp else if (full) 32.dp else 4.dp)
-                    .background(if (video.textBack) Color.Black.copy(alpha = 0.6f) else Color.Transparent, RoundedCornerShape(6.dp))
+                    .background(when (video.textBack) { 1 -> Color.Black.copy(alpha = 0.6f); 2 -> Color.White.copy(alpha = 0.85f); else -> Color.Transparent }, RoundedCornerShape(6.dp))
                     .padding(horizontal = 8.dp, vertical = 2.dp),
-                color = Color.White, textAlign = TextAlign.Center,
+                color = if (video.textBack == 2) Color.Black else Color.White, textAlign = TextAlign.Center,
                 fontSize = if (full) video.textSize.sp else 10.sp,
                 lineHeight = if (full) (video.textSize * 1.3f).sp else 13.sp,
                 style = MaterialTheme.typography.bodyLarge.copy(
-                    shadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 8f),
+                    shadow = if (video.textBack == 2) null else androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 8f),
                 ),
             )
 

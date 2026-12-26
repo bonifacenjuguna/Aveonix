@@ -62,7 +62,7 @@ fun ShareIn(model: AveonixViewModel) {
                 Icon(Glyphs.Eye, null, Modifier.padding(end = 8.dp).size(18.dp))
                 Text("Open")
             }
-            TextButton({ model.shared = emptyList() }, enabled = !busy) { Text(if (result == null) "Cancel" else "Done") }
+            com.aveonix.app.ui.IconAct({ model.shared = emptyList() }, enabled = !busy, label = if (result == null) "Cancel" else "Done")
         }
     }
 }

@@ -62,7 +62,7 @@ fun VaultScreen(model: AveonixViewModel) {
 @Composable
 internal fun VaultBar(title: String, back: () -> Unit, subtitle: String? = null, actions: @Composable RowScope.() -> Unit = {}) {
     Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(back) { Icon(Glyphs.Back, stringResource(R.string.back)) }
+        com.aveonix.app.ui.WordButton(back, Glyphs.Back, stringResource(R.string.back))
         Column(Modifier.weight(1f).padding(start = 8.dp)) {
             Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1)
             subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
@@ -205,7 +205,7 @@ private fun ColumnScope.Reset(model: AveonixViewModel) {
             model.show(R.string.vault_was_reset)
         }
     }
-    TextButton({ model.vaultPage = null }) { Text(stringResource(R.string.action_cancel)) }
+    com.aveonix.app.ui.IconAct({ model.vaultPage = null }, label = stringResource(R.string.action_cancel))
 }
 
 @Composable
@@ -240,9 +240,7 @@ internal fun Secret(value: String, label: String, show: Boolean, toggle: () -> U
         ),
         keyboardActions = if (done != null) KeyboardActions(onDone = { done() }) else KeyboardActions.Default,
         trailingIcon = {
-            IconButton(toggle, Modifier.padding(end = 4.dp)) {
-                Icon(if (show) Glyphs.EyeOff else Glyphs.Eye, if (show) "Hide password" else "Show password")
-            }
+            com.aveonix.app.ui.WordButton(toggle, if (show) Glyphs.EyeOff else Glyphs.Eye, if (show) "Hide password" else "Show password", modifier = Modifier.padding(end = 4.dp))
         },
     )
 }

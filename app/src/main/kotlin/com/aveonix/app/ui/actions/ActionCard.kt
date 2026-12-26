@@ -121,7 +121,7 @@ private fun ArchivePage(model: AveonixViewModel, path: String) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding()) {
                 Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton({ model.archive = null }) { Icon(Glyphs.Back, stringResource(R.string.back)) }
+                    com.aveonix.app.ui.WordButton({ model.archive = null }, Glyphs.Back, stringResource(R.string.back))
                     Text(File(path).name, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 val list = read?.getOrNull()

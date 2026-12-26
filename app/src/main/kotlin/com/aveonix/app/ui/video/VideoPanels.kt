@@ -77,16 +77,33 @@ fun BoxScope.VideoPanel(model: AveonixViewModel, panel: Panel, texture: TextureV
                         ),
                         Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
                     )
-                    IconButton(close) { Icon(Glyphs.Close, stringResource(R.string.close)) }
+                    com.aveonix.app.ui.WordButton(close, Glyphs.Close, stringResource(R.string.close))
                 }
                 when (panel) {
                     Panel.SUBTITLES -> Scroll { Subtitles(model) }
                     Panel.AUDIO -> Scroll {
                         val video = model.video
-                        if (video.audioTracks.isEmpty()) Text(stringResource(R.string.no_tracks))
-                        video.audioTracks.forEachIndexed { i, track ->
-                            Choice(trackName(i, track.language), track.index == video.audioTrack) { video.chooseAudio(track.index) }
+                        var picking by remember { mutableStateOf(false) }
+                        if (picking) com.aveonix.app.ui.screens.FilePicker(stringResource(R.string.audio_import), false, { com.aveonix.core.FileKinds.of(it.name) == com.aveonix.core.FileKind.AUDIO }, { picking = false }) {
+                            picking = false
+                            video.useDub(android.net.Uri.fromFile(it.first()), it.first().name)
                         }
+                        TextButton({ video.pause(); picking = true }) {
+                            Icon(Glyphs.Plus, null)
+                            Text(stringResource(R.string.audio_import))
+                        }
+                        if (video.audioTracks.isEmpty() && video.dubName == null) Text(stringResource(R.string.no_tracks))
+                        video.audioTracks.forEachIndexed { i, track ->
+                            Choice(trackName(i, track.language), video.dubName == null && track.index == video.audioTrack) { video.chooseAudio(track.index) }
+                        }
+                        video.dubName?.let { Choice(it, true) {} }
+                        Toggle(R.string.mute_audio, video.muted, change = video::mute)
+                        if (video.dubName != null) Sync(video.audioDelay) { video.shiftAudio(it) }
+                        com.aveonix.app.ui.IconAct({
+                            video.mute(false)
+                            video.shiftAudio(0)
+                            video.audioTracks.firstOrNull()?.let { video.chooseAudio(it.index) } ?: video.dropDub()
+                        }, label = stringResource(R.string.reset))
                     }
                     Panel.SPEED -> Scroll {
                         SpeedPicker(model.video.speed, listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f), 0.25f..3f) { model.video.changeSpeed(it) }
@@ -133,16 +150,12 @@ private fun trackName(number: Int, language: String): String {
 private fun Subtitles(model: AveonixViewModel) {
     val video = model.video
     val context = LocalContext.current
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) runCatching {
-            val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-                ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "imported.srt"
-            val file = File(context.cacheDir, name.replace('/', '_'))
-            context.contentResolver.openInputStream(uri)!!.use { input -> file.outputStream().use { input.copyTo(it) } }
-            video.importSubtitle(file)
-        }.getOrDefault(false).let { ok -> if (!ok) Toast.makeText(context, R.string.subtitle_bad, Toast.LENGTH_SHORT).show() }
+    var picking by remember { mutableStateOf(false) }
+    if (picking) com.aveonix.app.ui.screens.FilePicker(stringResource(R.string.subtitle_import), true, { it.extension.lowercase() in com.aveonix.app.SUBTITLE_TYPES }, { picking = false }) { files ->
+        picking = false
+        if (files.count { video.importSubtitle(it) } < files.size) Toast.makeText(context, R.string.subtitle_bad, Toast.LENGTH_SHORT).show()
     }
-    TextButton({ video.pause(); pick.launch(arrayOf("*/*")) }) {
+    TextButton({ video.pause(); picking = true }) {
         Icon(Glyphs.Plus, null)
         Text(stringResource(R.string.subtitle_import))
     }
@@ -152,15 +165,30 @@ private fun Subtitles(model: AveonixViewModel) {
     }
     video.subtitleFiles.forEach { file -> Choice(file.name, file == video.subtitleFile) { video.useSubtitle(file) } }
     if (video.subtitleFiles.isEmpty() && video.textTracks.isEmpty()) Text(stringResource(R.string.no_subtitles), color = MaterialTheme.colorScheme.onSurfaceVariant)
-    if (video.subtitleFile != null) Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.sync, video.delay / 1000f), Modifier.weight(1f))
-        TextButton({ video.delay -= 250 }) { Text("-0.25") }
-        TextButton({ video.delay += 250 }) { Text("+0.25") }
-        TextButton({ video.delay = 0 }) { Text(stringResource(R.string.reset)) }
-    }
+    if (video.subtitleFile != null) Sync(video.delay) { video.delay = it }
     Text(stringResource(R.string.text_size))
-    RulerBar(video.textSize.toFloat(), { video.style(it.roundToInt(), video.textBack) }, valueRange = 12f..32f)
-    Toggle(R.string.text_background, video.textBack) { video.style(video.textSize, it) }
+    RulerBar(video.textSize.toFloat(), { video.style(size = it.roundToInt()) }, valueRange = 12f..32f)
+    Text(stringResource(R.string.position_across))
+    RulerBar(video.textX, { video.style(x = it) }, valueRange = -1f..1f)
+    Text(stringResource(R.string.position_up))
+    RulerBar(video.textUp, { video.style(up = it) }, valueRange = 0f..1f)
+    Text(stringResource(R.string.text_background))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(R.string.off, R.string.black, R.string.white).forEachIndexed { i, label ->
+            Pick(video.textBack == i, stringResource(label)) { video.style(back = i) }
+        }
+    }
+    com.aveonix.app.ui.IconAct({ video.resetSubtitleStyle() }, label = stringResource(R.string.reset))
+}
+
+@Composable
+private fun Sync(value: Int, set: (Int) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.sync, value / 1000f), Modifier.weight(1f))
+        TextButton({ set(value - 250) }) { Text("-0.25") }
+        TextButton({ set(value + 250) }) { Text("+0.25") }
+        com.aveonix.app.ui.IconAct({ set(0) }, label = stringResource(R.string.reset))
+    }
 }
 
 @Composable
@@ -174,8 +202,8 @@ private fun Display(model: AveonixViewModel) {
     Text(stringResource(R.string.position_down))
     RulerBar(video.panY, { video.panY = it }, valueRange = -1f..1f)
     Row {
-        TextButton({ video.turn = (video.turn + 90) % 360 }) { Text(stringResource(R.string.rotate_picture)) }
-        TextButton({ video.resetPosition(); video.turn = 0; video.chooseFrame(Frame.FIT) }) { Text(stringResource(R.string.reset)) }
+        com.aveonix.app.ui.IconAct({ video.turn = (video.turn + 90) % 360 }, label = stringResource(R.string.rotate_picture))
+        com.aveonix.app.ui.IconAct({ video.resetPosition(); video.turn = 0; video.chooseFrame(Frame.FIT) }, label = stringResource(R.string.reset))
     }
 }
 

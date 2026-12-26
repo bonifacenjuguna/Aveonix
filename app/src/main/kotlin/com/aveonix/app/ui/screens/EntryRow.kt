@@ -1,5 +1,6 @@
 package com.aveonix.app.ui.screens
 
+import kotlinx.coroutines.isActive
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -62,6 +63,7 @@ fun EntryRow(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
     playing: Boolean = false,
+    size: String? = null,
 ) {
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val colors = MaterialTheme.colorScheme
@@ -109,7 +111,7 @@ fun EntryRow(
             else Text(entry.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
             com.aveonix.app.ui.screens.DeviceTag(entry.path)
             Text(
-                details(entry),
+                listOfNotNull(size, details(entry)).joinToString("  ·  "),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
                 maxLines = 1,
@@ -134,3 +136,19 @@ private fun details(entry: FileEntry): String {
     val date = remember(entry.modified) { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(entry.modified)) }
     return "$first  ·  $date"
 }
+
+/** The folder's size once measured. Null for files, when switched off, and where Android refuses. */
+@Composable
+internal fun folderSize(model: com.aveonix.app.AveonixViewModel, entry: FileEntry): String? {
+    if (!model.showSizes || !entry.isFolder) return null
+    val bytes by androidx.compose.runtime.produceState(model.folderBytes[entry.path], entry.path, model.revision) {
+        value = model.folderBytes[entry.path] ?: kotlinx.coroutines.withContext(sizing) {
+            com.aveonix.core.FolderSizes.total(java.io.File(entry.path)) { !coroutineContext.isActive }
+        }?.also { model.folderBytes[entry.path] = it }
+    }
+    return bytes?.let { Format.size(it) }
+}
+
+// Two walks at a time, so scrolling stays smooth.
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+private val sizing = kotlinx.coroutines.Dispatchers.IO.limitedParallelism(2)

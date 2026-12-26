@@ -297,10 +297,10 @@ private fun Picture(entry: FileEntry, settled: Boolean, turns: Int, onTap: () ->
 
 @Composable
 private fun Press(icon: ImageVector, label: Int, tint: Color = Color.White, click: () -> Unit) {
-    IconButton(click) { Icon(icon, stringResource(label), tint = tint) }
+    com.aveonix.app.ui.WordButton(click, icon, stringResource(label), tint = tint)
 }
 
 @Composable
 private fun Tool(icon: ImageVector, label: Int, click: () -> Unit) {
-    IconButton(click) { Icon(icon, stringResource(label), tint = Color.White) }
+    com.aveonix.app.ui.WordButton(click, icon, stringResource(label), tint = Color.White)
 }

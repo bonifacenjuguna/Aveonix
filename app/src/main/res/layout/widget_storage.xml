@@ -1,0 +1,15 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:gravity="center_vertical" android:paddingHorizontal="16dp"
+    android:paddingVertical="8dp" android:background="@drawable/widget_back">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+        <TextView android:id="@+id/widget_free" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:maxLines="1" android:textSize="18sp" android:textStyle="bold" android:textColor="@color/widget_ink" />
+        <ImageView android:id="@+id/widget_refresh" android:layout_width="36dp" android:layout_height="36dp"
+            android:padding="8dp" android:src="@drawable/widget_refresh" android:contentDescription="Refresh" />
+    </LinearLayout>
+    <ProgressBar android:id="@+id/widget_bar" style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent" android:layout_height="10dp" android:progressTint="@color/widget_accent" />
+    <TextView android:id="@+id/widget_used" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginTop="4dp" android:maxLines="1" android:textSize="13sp" android:textColor="@color/widget_ink" />
+</LinearLayout>

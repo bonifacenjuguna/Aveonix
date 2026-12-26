@@ -36,8 +36,8 @@ internal class VideoEditorState {
         playhead = playhead.coerceIn(0, project.duration)
     }
     fun change(next: Project) { begin(); project = next; end() }
-    fun live(next: Clip) { project = project.copy(clips = project.clips.map { if (it.id == next.id) next else it }) }
-    fun live(next: Title) { project = project.copy(titles = project.titles.map { if (it.id == next.id) next else it }) }
+    fun live(change: Clip) { val next = keyed(change); project = project.copy(clips = project.clips.map { if (it.id == next.id) next else it }) }
+    fun live(change: Title) { val next = keyed(change); project = project.copy(titles = project.titles.map { if (it.id == next.id) next else it }) }
     fun live(next: Track) { project = project.copy(tracks = project.tracks.map { if (it.id == next.id) next else it }) }
     fun change(next: Clip) { begin(); live(next); end() }
     fun change(next: Track) { begin(); live(next); end() }
@@ -64,6 +64,25 @@ internal class VideoEditorState {
         val moving = project.clips.firstOrNull { it.id == id } ?: return
         val rest = project.clips - moving
         project = project.copy(clips = rest.toMutableList().apply { add(to.coerceIn(0, rest.size), moving) })
+    }
+    /** Drops the part of the clip before or after the playhead, leaving at least 200 ms of file. */
+    fun cut(before: Boolean) {
+        val i = project.indexAt(playhead)
+        val c = project.clips.getOrNull(i) ?: return
+        val start = project.startOf(i)
+        val at = c.from + ((playhead - start) * c.speed).toLong()
+        if (at - c.from < 200 || c.to - at < 200) return
+        val kept = if (before) c.copy(from = at) else c.copy(to = at)
+        change(project.copy(clips = project.clips.map { if (it.id == c.id) kept else it }))
+        if (before) scrub(start)
+        select(clip = c.id)
+    }
+    fun shift(id: Long, by: Int) {
+        val at = project.clips.indexOfFirst { it.id == id }
+        if (at < 0 || at + by !in project.clips.indices) return
+        begin()
+        reorder(id, at + by)
+        end()
     }
     fun split() {
         val i = project.indexAt(playhead)

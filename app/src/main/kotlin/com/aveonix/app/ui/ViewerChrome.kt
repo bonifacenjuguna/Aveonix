@@ -1,5 +1,12 @@
 package com.aveonix.app.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.sp
+import com.aveonix.app.ui.icons.Glyphs
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.webkit.WebView
@@ -57,13 +64,42 @@ internal fun WebView.onStillTap(action: () -> Unit) {
     }
 }
 
-/** A small icon button for the slim top bar. */
+/** Signs everyone knows stay bare; every other icon carries a short word. */
 @Composable
-internal fun BarIcon(icon: ImageVector, label: String, tint: Color = Color.Unspecified, click: () -> Unit) {
-    IconButton(click, Modifier.size(44.dp)) {
-        if (tint == Color.Unspecified) Icon(icon, label, Modifier.size(22.dp)) else Icon(icon, label, Modifier.size(22.dp), tint = tint)
+internal fun WordButton(
+    click: () -> Unit, icon: ImageVector, label: String, modifier: Modifier = Modifier,
+    enabled: Boolean = true, tint: Color = Color.Unspecified, on: Boolean = false,
+) {
+    val colour = (if (tint == Color.Unspecified) androidx.compose.material3.LocalContentColor.current else tint)
+        .let { if (enabled) it else it.copy(alpha = 0.38f) }
+    val bare = icon in listOf(Glyphs.Back, Glyphs.Close, Glyphs.Menu, Glyphs.More, Glyphs.Search, Glyphs.Undo, Glyphs.Redo,
+        Glyphs.Play, Glyphs.Pause, Glyphs.Next, Glyphs.Previous)
+    val word = when {
+        label.startsWith("Page colour") -> "Colour"
+        label.startsWith("Go to the ") -> label.removePrefix("Go to the ").replaceFirstChar { it.uppercase() }
+        label == "Find and replace" -> "Find"
+        label == "Replace this match" -> "Replace"
+        label == "Bigger preview" -> "Bigger"
+        label == "Show the tools" -> "Tools"
+        label == "Remove from history" -> "Remove"
+        else -> label
+    }
+    androidx.compose.foundation.layout.Column(
+        modifier.then(Modifier.defaultMinSize(44.dp, 44.dp))
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+            .background(if (on) Color.White.copy(alpha = 0.3f) else Color.Transparent)
+            .clickable(enabled = enabled, onClick = click).padding(horizontal = 3.dp),
+        androidx.compose.foundation.layout.Arrangement.Center, androidx.compose.ui.Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, if (bare) label else null, Modifier.size(22.dp), tint = colour)
+        if (!bare) Text(word, color = colour, maxLines = 1, fontSize = 10.sp, lineHeight = 12.sp)
     }
 }
+
+/** A button for the slim top bar. */
+@Composable
+internal fun BarIcon(icon: ImageVector, label: String, tint: Color = Color.Unspecified, click: () -> Unit) =
+    WordButton(click, icon, label, tint = tint)
 
 @Composable
 internal fun MenuRow(label: String, icon: ImageVector, act: () -> Unit) =

@@ -42,8 +42,9 @@ internal fun lastPicture(clip: Clip, width: Int, height: Int, fill: Boolean): Bi
     val w = (if (sideways) frame.height else frame.width).toFloat()
     val h = (if (sideways) frame.width else frame.height).toFloat()
     val fit = if (fill) maxOf(width / w, height / h) else minOf(width / w, height / h)
-    canvas.translate(width / 2f + clip.panX * width, height / 2f + clip.panY * height)
-    canvas.scale(clip.zoom * fit, clip.zoom * fit)
+    val end = clip.at(clip.to)
+    canvas.translate(width / 2f + end.panX * width, height / 2f + end.panY * height)
+    canvas.scale(end.zoom * fit, end.zoom * fit)
     canvas.rotate(clip.turns * 90f)
     if (clip.mirrored) canvas.scale(-1f, 1f)
     val paint = Paint(Paint.FILTER_BITMAP_FLAG)
@@ -84,7 +85,8 @@ private val noise: Bitmap by lazy {
     Bitmap.createBitmap(pixels, 128, 128, Bitmap.Config.ARGB_8888)
 }
 
-private fun paintTitle(canvas: Canvas, width: Float, height: Float, t: Title, time: Long, image: Bitmap?) {
+private fun paintTitle(canvas: Canvas, width: Float, height: Float, raw: Title, time: Long, image: Bitmap?) {
+    val t = raw.at(time)
     val age = (time - t.start).coerceAtLeast(0)
     val left = (t.end - time).coerceAtLeast(0)
     val inward = (age / 450f).coerceAtMost(1f)
@@ -118,7 +120,18 @@ private fun paintTitle(canvas: Canvas, width: Float, height: Float, t: Title, ti
         if (image != null) {
             val w = t.size * width * 2
             val h = w * image.height / image.width
-            canvas.drawBitmap(image, null, RectF(-w / 2, -h / 2, w / 2, h / 2), Paint(Paint.FILTER_BITMAP_FLAG).apply { this.alpha = opacity })
+            val box = RectF(-w / 2, -h / 2, w / 2, h / 2)
+            val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply { this.alpha = opacity }
+            if (t.from < 0) canvas.drawBitmap(image, null, box, paint) else {
+                // A video layer gets rounded corners, a soft shadow and a fine white edge.
+                val round = w * 0.05f
+                canvas.drawRoundRect(RectF(box).apply { offset(0f, w * 0.025f) }, round, round, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.BLACK; this.alpha = opacity / 3 })
+                canvas.save()
+                canvas.clipPath(android.graphics.Path().apply { addRoundRect(box, round, round, android.graphics.Path.Direction.CW) })
+                canvas.drawBitmap(image, null, box, paint)
+                canvas.restore()
+                canvas.drawRoundRect(box, round, round, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = w * 0.012f; color = android.graphics.Color.WHITE; this.alpha = opacity })
+            }
         }
         canvas.restore()
         return
@@ -173,7 +186,7 @@ private fun crossAt(project: Project, time: Long): Pair<Clip, Float>? {
 
 /** True when the overlay changes on every frame at [time]. */
 internal fun alive(project: Project, time: Long) = project.grain || project.leak || project.meter || crossAt(project, time) != null ||
-    project.titles.any { it.anim != Anim.NONE && time >= it.start && time < it.end }
+    project.titles.any { (it.anim != Anim.NONE || it.keys.isNotEmpty()) && time >= it.start && time < it.end }
 
 /** [old] holds each incoming clip's outgoing picture, by clip id. */
 internal fun paintOver(
@@ -213,7 +226,7 @@ internal fun paintOver(
         canvas.drawRect(0f, 0f, width, bar, black)
         canvas.drawRect(0f, height - bar, width, height, black)
     }
-    project.titles.filter { time >= it.start && time < it.end }.forEach { paintTitle(canvas, width, height, it, time, it.image?.let(images::get)) }
+    project.titles.filter { time >= it.start && time < it.end }.forEach { paintTitle(canvas, width, height, it, time, it.image?.let { path -> (if (it.from >= 0) LayerFrames.get(path, it.from + time - it.start, it.id) else null) ?: images[path] }) }
     if (project.meter && project.duration > 0) {
         val thick = maxOf(2f, height * 0.008f)
         val end = width * time / project.duration

@@ -34,9 +34,7 @@ fun ScreenHeader(title: String, onMenu: () -> Unit, subtitle: String? = null, ba
         Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onMenu) {
-            Icon(if (back) Glyphs.Back else Glyphs.Menu, contentDescription = if (back) "Back" else stringResource(R.string.open_menu))
-        }
+        com.aveonix.app.ui.WordButton(onMenu, if (back) Glyphs.Back else Glyphs.Menu, if (back) "Back" else stringResource(R.string.open_menu))
         Column(Modifier.padding(start = 8.dp)) {
             Text(
                 title,

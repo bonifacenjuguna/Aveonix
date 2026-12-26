@@ -1,5 +1,7 @@
 package com.aveonix.app.ui
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.aveonix.app.ui.theme.Motion
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -106,7 +108,7 @@ fun sortLabel(order: SortOrder) = when (order) {
 fun SortButton(labels: List<String>, chosen: Int, pick: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton({ open = true }) { Icon(Glyphs.Sort, "Sort by") }
+        com.aveonix.app.ui.WordButton({ open = true }, Glyphs.Sort, "Sort by")
         DropdownMenu(open, { open = false }) {
             Text(
                 "SORT BY", Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -118,6 +120,55 @@ fun SortButton(labels: List<String>, chosen: Int, pick: (Int) -> Unit) {
                     { open = false; pick(i) },
                 )
             }
+        }
+    }
+}
+
+/** The icon that stands for a command; its words are still read out by screen readers. */
+fun iconFor(label: String): ImageVector? {
+    val l = label.lowercase()
+    fun has(vararg words: String) = words.any { it in l }
+    return when {
+        has("select all") -> Glyphs.SelectAll
+        has("cancel", "close", "not now", "stop") -> Glyphs.Close
+        has("done", "select") -> Glyphs.Check
+        has("undo", "reset", "start over") -> Glyphs.Undo
+        has("clear", "delete", "remove") -> Glyphs.Trash
+        has("save") -> Glyphs.Save
+        has("share") -> Glyphs.Share
+        has("open folder", "show in") || l == "show" -> Glyphs.Browse
+        has("pause") -> Glyphs.Pause
+        has("continue", "keep going", "keep editing", "resume") -> Glyphs.Play
+        has("keep both", "compare") -> Glyphs.Copy
+        has("skip") -> Glyphs.Next
+        has("rename") -> Glyphs.Rename
+        has("rotate", "refresh") -> Glyphs.Rotate
+        has("turn on", "settings") -> Glyphs.Gear
+        has("cover", "resize") -> if (has("resize")) Glyphs.Resize else Glyphs.Image
+        has("create", "new") -> Glyphs.Plus
+        has("up") && l.length == 2 -> Glyphs.Back
+        has("pdf") -> Glyphs.Document
+        has("details", "info") -> Glyphs.Info
+        has("vault") -> Glyphs.Lock
+        has("hide", "hidden") -> Glyphs.EyeOff
+        has("list") -> Glyphs.Rows
+        has("grid") -> Glyphs.Grid
+        has("audio") -> Glyphs.Audio
+        has("editor") -> Glyphs.Edit
+        else -> null
+    }
+}
+
+/** A command as its icon with its word underneath; anything without a fitting icon is words only. */
+@Composable
+fun IconAct(
+    onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = iconFor(label),
+) {
+    TextButton(onClick, modifier, enabled, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 6.dp)) {
+        androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+            if (icon != null) Icon(icon, null)
+            Text(label, style = MaterialTheme.typography.labelMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
 }

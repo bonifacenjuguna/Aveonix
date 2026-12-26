@@ -21,6 +21,10 @@ class Preferences(private val context: Context) {
         return if (night == Configuration.UI_MODE_NIGHT_YES) ThemeMode.DARK else ThemeMode.LIGHT
     }
 
+    var showSizes: Boolean
+        get() = prefs.getBoolean("sizes", true)
+        set(value) = prefs.edit { putBoolean("sizes", value) }
+
     var showHidden: Boolean
         get() = prefs.getBoolean("hidden", false)
         set(value) = prefs.edit { putBoolean("hidden", value) }

@@ -102,7 +102,7 @@ private fun Cover(player: Player, modifier: Modifier, art: android.graphics.Bitm
 
 @Composable
 private fun Control(icon: ImageVector, label: Int, size: Int = 48, glyph: Int = 24, click: () -> Unit) {
-    IconButton(click, Modifier.size(size.dp)) { Icon(icon, stringResource(label), Modifier.size(glyph.dp)) }
+    com.aveonix.app.ui.WordButton(click, icon, stringResource(label))
 }
 
 @Composable
@@ -225,7 +225,7 @@ private fun FullPlayer(model: AveonixViewModel, shrink: () -> Unit, back: () -> 
                             item(R.string.add_to_playlist, Glyphs.Plus) { page(AudioPage.AddTo(listOf(path))) }
                             item(R.string.playlists, Glyphs.Rows) { page(AudioPage.Playlists) }
                             item(R.string.history, Glyphs.Info) { page(AudioPage.History) }
-                            item(R.string.equalizer, Glyphs.Gear) { page(AudioPage.Equalizer) }
+                            item(R.string.equalizer, Glyphs.Gear) { model.audioPage = AudioPage.Equalizer }
                             item(R.string.edit_audio, Glyphs.Scissors) { shrink(); model.audioEdit = path }
                             item(R.string.share, Glyphs.Share) { com.aveonix.app.data.shareFiles(context, listOf(path)) }
                             item(R.string.copy_label, Glyphs.Copy) { carry(false) }
@@ -233,6 +233,7 @@ private fun FullPlayer(model: AveonixViewModel, shrink: () -> Unit, back: () -> 
                             item(R.string.move_to_vault, Glyphs.Lock) { shrink(); model.moveToVault(listOf(path)) }
                             item(R.string.delete_label, Glyphs.Trash) { model.clearSelection(); model.toggle(path); model.askDelete() }
                             item(R.string.info, Glyphs.Info) { model.details = path }
+                            if (com.aveonix.core.FileKinds.of(path) == com.aveonix.core.FileKind.AUDIO) item(R.string.set_as, Glyphs.Audio) { model.setAs = path }
                             item(R.string.stop_label, Glyphs.Close) { player.stop() }
                         }
                     }

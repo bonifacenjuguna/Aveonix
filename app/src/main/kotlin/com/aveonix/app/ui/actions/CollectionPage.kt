@@ -136,7 +136,7 @@ fun CollectionPage(model: AveonixViewModel) {
             }
         }
         val visual = present.isNotEmpty() && present.all { it.kind == FileKind.IMAGE || it.kind == FileKind.VIDEO }
-        val tiles = if (layout < 0) visual else layout == 1
+        val tiles = layout == 1 || (layout == -1 && (title == R.string.only_images || title == R.string.only_videos))
         val songs = entries.filter { it.kind == FileKind.AUDIO }
         val selecting = model.selection.isNotEmpty()
 
@@ -156,9 +156,7 @@ fun CollectionPage(model: AveonixViewModel) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.statusBarsPadding()) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton({ if (selecting) model.clearSelection() else leave() }) {
-                        Icon(if (selecting) Glyphs.Close else Glyphs.Back, stringResource(if (selecting) R.string.action_cancel else R.string.back))
-                    }
+                    com.aveonix.app.ui.WordButton({ if (selecting) model.clearSelection() else leave() }, if (selecting) Glyphs.Close else Glyphs.Back, stringResource(if (selecting) R.string.action_cancel else R.string.back))
                     Column(Modifier.weight(1f).padding(start = 8.dp)) {
                         Text(
                             if (selecting) pluralStringResource(R.plurals.selected_count, model.selection.size, model.selection.size) else stringResource(title),
@@ -174,11 +172,11 @@ fun CollectionPage(model: AveonixViewModel) {
                         )
                     }
                     if (!selecting) {
-                        IconButton({ searching = !searching; query = "" }) { Icon(Glyphs.Search, stringResource(R.string.find)) }
+                        com.aveonix.app.ui.WordButton({ searching = !searching; query = "" }, Glyphs.Search, stringResource(R.string.find))
                         SortButton(SortOrder.entries.map(::sortLabel), order.ordinal) { orderAt = it }
                         var options by remember { mutableStateOf(false) }
                         Box {
-                            IconButton({ options = true }) { Icon(Glyphs.More, "More") }
+                            com.aveonix.app.ui.WordButton({ options = true }, Glyphs.More, "More")
                             DropdownMenu(options, { options = false }) {
                                 DropdownMenuItem(
                                     { Text(stringResource(if (tiles) R.string.view_list else R.string.view_grid)) },
@@ -206,12 +204,10 @@ fun CollectionPage(model: AveonixViewModel) {
                             paths.forEach { model.toggle(it) }
                             model.startCarry(move)
                         }
-                        IconButton({ if (!shareFiles(context, model.selection.toList())) model.show(R.string.problem_failed) }) {
-                            Icon(Glyphs.Share, stringResource(R.string.share))
-                        }
-                        IconButton(model::askDelete) { Icon(Glyphs.Trash, stringResource(R.string.action_delete)) }
+                        com.aveonix.app.ui.WordButton({ if (!shareFiles(context, model.selection.toList())) model.show(R.string.problem_failed) }, Glyphs.Share, stringResource(R.string.share))
+                        com.aveonix.app.ui.WordButton(model::askDelete, Glyphs.Trash, stringResource(R.string.action_delete))
                         Box {
-                            IconButton({ more = true }) { Icon(Glyphs.More, stringResource(R.string.info)) }
+                            com.aveonix.app.ui.WordButton({ more = true }, Glyphs.More, stringResource(R.string.info))
                             DropdownMenu(more, { more = false }) {
                                 @Composable
                                 fun item(label: Int, icon: androidx.compose.ui.graphics.vector.ImageVector, act: () -> Unit) =
@@ -231,7 +227,14 @@ fun CollectionPage(model: AveonixViewModel) {
                                 item(R.string.copy_label, Glyphs.Copy) { carry(false) }
                                 item(R.string.move_label, Glyphs.Move) { carry(true) }
                                 if (chosen.size > 1) item(R.string.batch_rename, Glyphs.Rename) { model.renaming = chosen.map { it.path }.sorted() }
+                                if (chosen.isNotEmpty() && chosen.all { com.aveonix.app.data.isPhoto(it.path) }) {
+                                    listOf(Triple("Resize & convert", Glyphs.Resize, com.aveonix.app.ImageTool.RESIZE), Triple("Make PDF", Glyphs.Document, com.aveonix.app.ImageTool.PDF), Triple("Remove details", Glyphs.Wand, com.aveonix.app.ImageTool.CLEAN)).forEach { (label, icon, tool) ->
+                                        DropdownMenuItem({ Text(label) }, { more = false; model.openImages(tool, chosen.map { it.path }) }, leadingIcon = { Icon(icon, null) })
+                                    }
+                                }
+                                if (chosen.size == 2) DropdownMenuItem({ Text("Compare") }, { more = false; model.compare(chosen.map { it.path }) }, leadingIcon = { Icon(Glyphs.Copy, null) })
                                 if (chosen.size == 1) item(R.string.info, Glyphs.Info) { model.details = chosen.first().path }
+                                if (chosen.size == 1 && com.aveonix.core.FileKinds.of(chosen.first().path) == com.aveonix.core.FileKind.AUDIO) item(R.string.set_as, Glyphs.Audio) { model.setAs = chosen.first().path }
                                 item(R.string.move_to_vault, Glyphs.Lock) { model.moveToVault(chosen.map { it.path }) }
                             }
                         }
@@ -280,13 +283,13 @@ fun CollectionPage(model: AveonixViewModel) {
                 }
                 if (idle && past.isNotEmpty()) Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.history), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    TextButton({ keep(emptyList()) }) { Text(stringResource(R.string.clear_history)) }
+                    com.aveonix.app.ui.IconAct({ keep(emptyList()) }, label = stringResource(R.string.clear_history))
                 }
                 if (idle) androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f, fill = false)) {
                     items(past, key = { it }) { text ->
                         Row(Modifier.fillMaxWidth().clickable { query = text }.padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(text, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            IconButton({ keep(past - text) }) { Icon(Glyphs.Close, stringResource(R.string.remove_label)) }
+                            com.aveonix.app.ui.WordButton({ keep(past - text) }, Glyphs.Close, stringResource(R.string.remove_label))
                         }
                     }
                 }
@@ -294,6 +297,8 @@ fun CollectionPage(model: AveonixViewModel) {
                 else if (entries.isEmpty() && !idle) Text(stringResource(R.string.nothing_yet), Modifier.padding(16.dp))
 
                 val grid = rememberLazyGridState()
+                var sortedBy by remember { mutableStateOf(order) }
+                LaunchedEffect(order) { if (sortedBy != order) { sortedBy = order; grid.scrollToItem(0) } }
                 LazyVerticalGrid(
                     GridCells.Fixed(if (tiles) columns else 1),
                     state = grid,
@@ -323,10 +328,10 @@ fun CollectionPage(model: AveonixViewModel) {
                         if (heading.isNotEmpty()) item(key = "h:$heading", span = { GridItemSpan(maxLineSpan) }) {
                             Row(Modifier.animateItem().padding(start = 10.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(heading, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                                IconButton({
+                                com.aveonix.app.ui.WordButton({
                                     val missing = files.filter { it.path !in model.selection }
                                     (if (missing.isEmpty()) files else missing).forEach { model.toggle(it.path) }
-                                }) { Icon(Glyphs.SelectAll, stringResource(R.string.action_select_all)) }
+                                }, Glyphs.SelectAll, stringResource(R.string.action_select_all))
                             }
                         }
                         items(files, key = { it.path }) { entry ->
@@ -371,13 +376,14 @@ fun CollectionPage(model: AveonixViewModel) {
                                     } else {
                                         Box {
                                             var more by remember { mutableStateOf(false) }
-                                            IconButton({ more = true }) { Icon(Glyphs.More, stringResource(R.string.info)) }
+                                            com.aveonix.app.ui.WordButton({ more = true }, Glyphs.More, stringResource(R.string.info))
                                             DropdownMenu(more, { more = false }) {
                                                 @Composable
                                                 fun item(label: Int, icon: androidx.compose.ui.graphics.vector.ImageVector, act: () -> Unit) =
                                                     DropdownMenuItem({ Text(stringResource(label)) }, { more = false; act() }, leadingIcon = { Icon(icon, null) })
                                                 item(R.string.open_label, Glyphs.PlayLine) { open(entry) }
                                                 item(R.string.info, Glyphs.Info) { model.details = entry.path }
+                                                if (com.aveonix.core.FileKinds.of(entry.path) == com.aveonix.core.FileKind.AUDIO) item(R.string.set_as, Glyphs.Audio) { model.setAs = entry.path }
                                                 if (com.aveonix.core.FileKinds.of(entry.name) == com.aveonix.core.FileKind.AUDIO) item(R.string.edit_audio, Glyphs.Scissors) { model.audioEdit = entry.path }
                                                 if (com.aveonix.core.FileKinds.of(entry.name) == com.aveonix.core.FileKind.VIDEO) item(R.string.open_in_editor, Glyphs.Edit) { model.videoEdit = entry.path }
                                                 item(R.string.share, Glyphs.Share) { shareFiles(context, listOf(entry.path)) }

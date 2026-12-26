@@ -60,29 +60,6 @@ fun DrawerContent(model: AveonixViewModel, progress: () -> Float, onClose: () ->
         // Scrolls on its own, so the themes stay pinned to the bottom.
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(2.dp)) {
         Text(stringResource(R.string.app_name), Modifier.padding(8.dp), style = MaterialTheme.typography.titleLarge)
-        model.volumes.firstOrNull()?.let { volume ->
-            val total = remember(volume.path) { java.io.File(volume.path).totalSpace.coerceAtLeast(1L) }
-            val used = (1f - volume.free.toFloat() / total).coerceIn(0f, 1f)
-            fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
-            Row(
-                Modifier.fillMaxWidth().clip(CircleShape).clickable { onClose(); model.select(Tab.STORAGE) }.padding(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(92.dp).border(2.dp, colors.primary.copy(alpha = 0.3f), CircleShape), Alignment.Center) {
-                    com.aveonix.app.ui.actions.LiquidOrb(used, paused = false, size = 82.dp)
-                    Text(
-                        "${(used * 100).toInt()}%",
-                        Modifier.background(colors.background.copy(alpha = 0.7f), CircleShape).padding(horizontal = 8.dp, vertical = 2.dp),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
-                Column(Modifier.padding(start = 16.dp)) {
-                    Text(stringResource(if (volume.removable) R.string.storage_removable else R.string.storage_internal), style = MaterialTheme.typography.titleSmall)
-                    Text(stringResource(R.string.free_only, size(volume.free)), style = MaterialTheme.typography.bodySmall)
-                    Text(size(total), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                }
-            }
-        }
         Spacer(Modifier.height(12.dp))
         Line(Glyphs.Trash, R.string.drawer_trash, trashBytes?.let { Formatter.formatShortFileSize(context, it) }) { onClose(); model.openTrash() }
         Line(Glyphs.Lock, R.string.lock_app, stringResource(if (model.lock.enabled) R.string.lock_state_on else R.string.lock_state_off)) { appLock = true }

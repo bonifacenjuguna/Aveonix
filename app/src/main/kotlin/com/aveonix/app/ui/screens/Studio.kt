@@ -1,10 +1,26 @@
 package com.aveonix.app.ui.screens
 
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.graphics.Color
+import com.aveonix.core.FileEntry
+import androidx.compose.foundation.background
+import androidx.compose.runtime.CompositionLocalProvider
 import android.content.Context
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -39,55 +55,132 @@ private fun size(bytes: Long) = if (bytes < 1_000_000) "${bytes / 1000} KB" else
 @Composable
 internal fun Studio(kind: String, title: String, shortcuts: List<Pair<String, String>>, close: () -> Unit, open: (String?) -> Unit) {
     val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
     var changes by remember { mutableIntStateOf(0) }
     var clearing by remember { mutableStateOf(false) }
+    var order by remember { mutableIntStateOf(0) } // newest, largest, name
+    var about by remember { mutableStateOf<File?>(null) }
+    changes // Read so the list redraws after a removal.
+    val files = context.getSharedPreferences("studio", 0).getStringSet(kind, emptySet()).orEmpty().map { File(it) }.filter { it.exists() }
+        .let { all -> when (order) { 1 -> all.sortedByDescending { it.length() }; 2 -> all.sortedBy { it.name.lowercase() }; else -> all.sortedByDescending { it.lastModified() } } }
+    // Tools that change many pictures at once keep no history, so they explain themselves instead.
+    val steps = when (kind) {
+        "resize" -> listOf("Pick one photo or many", "Choose a size, format and quality", "Save new copies")
+        "pdf" -> listOf("Pick photos in page order", "Choose how the pages look", "Save them as one PDF")
+        "clean" -> listOf("Pick the photos to share", "Location and camera details are removed", "Send the clean copies")
+        else -> emptyList()
+    }
+    fun start(path: String?, action: String = "") { startWith = action; open(path) }
+
+    @Composable
+    fun More(file: File) = Box {
+        var shown by remember { mutableStateOf(false) }
+        Text("⋮", Modifier.clip(CircleShape).clickable { shown = true }.padding(horizontal = 14.dp, vertical = 6.dp), style = MaterialTheme.typography.titleLarge)
+        DropdownMenu(shown, { shown = false }) {
+            DropdownMenuItem({ Text("Open") }, { shown = false; start(file.path) })
+            DropdownMenuItem({ Text("Share") }, { shown = false; com.aveonix.app.data.shareFiles(context, listOf(file.path)) })
+            DropdownMenuItem({ Text("Details") }, { shown = false; about = file })
+            DropdownMenuItem({ Text("Remove from history") }, { shown = false; forget(context, kind, file.path); changes++ })
+        }
+    }
+
+    @Composable
+    fun Picture(file: File, shape: Modifier) =
+        Thumb(FileEntry(file.name, file.path, false, file.length(), file.lastModified(), null), shape, max = 512)
+
+    fun facts(file: File) = "${size(file.length())} · ${android.text.format.DateUtils.getRelativeTimeSpanString(file.lastModified())}"
+
     if (clearing) AlertDialog(
         onDismissRequest = { clearing = false },
         title = { Text("Clear all history?") },
         text = { Text("Your saved files stay on the phone.") },
-        confirmButton = { TextButton({ forget(context, kind, null); clearing = false; changes++ }) { Text("Clear") } },
-        dismissButton = { TextButton({ clearing = false }) { Text("Cancel") } },
+        confirmButton = { com.aveonix.app.ui.IconAct({ forget(context, kind, null); clearing = false; changes++ }, label = "Clear") },
+        dismissButton = { com.aveonix.app.ui.IconAct({ clearing = false }, label = "Cancel") },
     )
-    changes // Read so the list redraws after a removal.
-    val files = context.getSharedPreferences("studio", 0).getStringSet(kind, emptySet()).orEmpty()
-        .map { File(it) }.filter { it.exists() }.sortedByDescending { it.lastModified() }
-    val biggest = files.maxOfOrNull { it.length() } ?: 1L
+    about?.let { file ->
+        AlertDialog({ about = null }, { TextButton({ about = null }) { Text("Close") } }, title = { Text(file.name) },
+            text = { Text("${facts(file)}\n${file.extension.uppercase()}\n${file.parent}") })
+    }
     Dialog(close, DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
-            LazyColumn(Modifier.safeDrawingPadding()) {
-                item {
-                    IconButton(close) { Icon(Glyphs.Back, "Back") }
-                    Column(Modifier.padding(horizontal = 20.dp)) {
-                        Text(title, style = MaterialTheme.typography.headlineSmall)
-                        Text("${files.size} creations · ${size(files.sumOf { it.length() })}", color = MaterialTheme.colorScheme.primary)
-                    }
-                    Button({ startWith = ""; open(null) }, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).height(52.dp)) {
-                        Icon(Glyphs.Plus, null)
-                        Text("Import", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
-                    }
-                    Row(Modifier.padding(horizontal = 12.dp).padding(bottom = 12.dp)) {
-                        shortcuts.forEach { (name, action) ->
-                            TextButton({ startWith = action; open(null) }) {
-                                Icon(toolIcon(action), null, Modifier.size(18.dp))
-                                Text(name, Modifier.padding(start = 6.dp))
+            LazyVerticalGrid(GridCells.Fixed(if (kind == "photo") 3 else 1), Modifier.safeDrawingPadding()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Column {
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            com.aveonix.app.ui.WordButton(close, Glyphs.Back, "Back")
+                            Spacer(Modifier.weight(1f))
+                            if (files.isNotEmpty()) Box {
+                                var shown by remember { mutableStateOf(false) }
+                                Text("⋮", Modifier.clip(CircleShape).clickable { shown = true }.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.headlineSmall)
+                                DropdownMenu(shown, { shown = false }) {
+                                    listOf("Newest first", "Largest first", "By name").forEachIndexed { n, label ->
+                                        DropdownMenuItem({ Text(if (order == n) "✓ $label" else label) }, { order = n; shown = false })
+                                    }
+                                    DropdownMenuItem({ Text("Clear history") }, { shown = false; clearing = true })
+                                }
                             }
                         }
+                        Column(Modifier.padding(horizontal = 20.dp)) {
+                            Text(title, style = MaterialTheme.typography.headlineMedium)
+                            Text(when (kind) {
+                                "photo" -> "Your gallery of edits · ${files.size}"
+                                "video" -> "Cut, layer and export"
+                                "audio" -> "${files.size} tracks in your library"
+                                "resize" -> "Smaller files, any format"
+                                "pdf" -> "Photos into a tidy document"
+                                else -> "Share photos without the private details"
+                            }, color = colors.primary)
+                        }
+                        Button({ startWith = ""; open(null) }, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).height(52.dp)) {
+                            Icon(Glyphs.Plus, null)
+                            Text("Import", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
+                        }
+                        if (shortcuts.isNotEmpty()) Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp)) {
+                            shortcuts.forEach { (name, action) ->
+                                Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(colors.surfaceVariant).clickable { start(null, action) }.padding(14.dp),
+                                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                    Icon(toolIcon(action), null, tint = colors.primary)
+                                    Text(name, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                        }
+                        steps.forEachIndexed { n, step ->
+                            Row(Modifier.padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Box(Modifier.size(34.dp).background(colors.primary, CircleShape), androidx.compose.ui.Alignment.Center) { Text("${n + 1}", color = colors.onPrimary) }
+                                Text(step, Modifier.padding(start = 14.dp))
+                            }
+                        }
+                        if (steps.isEmpty()) Text(if (files.isEmpty()) "Nothing yet. What you save shows up here." else if (kind == "video") "Your videos" else "Recent work",
+                            Modifier.padding(20.dp), style = MaterialTheme.typography.titleMedium)
                     }
-                    Row(Modifier.padding(start = 20.dp, end = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        Text("Recent work", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                        if (files.isNotEmpty()) TextButton({ clearing = true }) { Text("Clear all") }
-                    }
-                    if (files.isEmpty()) Text("Nothing yet. What you save shows up here.", Modifier.padding(20.dp))
                 }
-                items(files, key = { it.path }) { file ->
-                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).clickable { startWith = ""; open(file.path) }.padding(start = 20.dp, top = 7.dp, bottom = 7.dp)) {
-                        Text(file.name, maxLines = 1)
-                        Text("${size(file.length())} · ${file.extension.uppercase()} · ${android.text.format.DateUtils.getRelativeTimeSpanString(file.lastModified())}", style = MaterialTheme.typography.labelSmall)
-                        // The line shows how big this file is beside your largest one.
-                        Box(Modifier.padding(top = 6.dp).fillMaxWidth((file.length().toFloat() / biggest).coerceIn(0.02f, 1f)).height(3.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
-                    }
-                        IconButton({ forget(context, kind, file.path); changes++ }) { Icon(Glyphs.Close, "Remove from history") }
+                if (steps.isEmpty()) itemsIndexed(files, key = { _, f -> f.path }) { n, file ->
+                    when {
+                        kind == "photo" -> Box(Modifier.aspectRatio(1f).padding(2.dp).clip(RoundedCornerShape(12.dp)).clickable { start(file.path) }) {
+                            Picture(file, Modifier.fillMaxSize())
+                            Box(Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(4.dp).background(Color(0x99000000), CircleShape)) {
+                                CompositionLocalProvider(LocalContentColor provides Color.White) { More(file) }
+                            }
+                        }
+                        // The first video gets a wide poster; the rest are a compact list.
+                        kind == "video" && n == 0 -> Column(Modifier.padding(horizontal = 20.dp, vertical = 6.dp).clickable { start(file.path) }) {
+                            Picture(file, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(20.dp)))
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f).padding(top = 8.dp)) {
+                                    Text(file.name, maxLines = 1, style = MaterialTheme.typography.titleMedium)
+                                    Text(facts(file), style = MaterialTheme.typography.labelMedium)
+                                }
+                                More(file)
+                            }
+                        }
+                        else -> Row(Modifier.clickable { start(file.path) }.padding(start = 20.dp, end = 6.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Picture(file, if (kind == "video") Modifier.size(112.dp, 64.dp).clip(RoundedCornerShape(12.dp)) else Modifier.size(56.dp).clip(CircleShape))
+                            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                                Text(file.name, maxLines = 1)
+                                Text(facts(file), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                            }
+                            More(file)
+                        }
                     }
                 }
             }
@@ -158,3 +251,19 @@ internal fun writeTags(file: File, tags: Tags) = RandomAccessFile(file, "rw").us
         at += length
     }
 }
+
+/** A picture shrunk to a sensible cover size, as JPEG. Null if it cannot be read. */
+internal fun coverBytes(picture: android.graphics.Bitmap): ByteArray {
+    val scale = minOf(1f, 1024f / maxOf(picture.width, picture.height))
+    val small = android.graphics.Bitmap.createScaledBitmap(picture, (picture.width * scale).toInt().coerceAtLeast(1), (picture.height * scale).toInt().coerceAtLeast(1), true)
+    return java.io.ByteArrayOutputStream().also { small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
+}
+
+internal fun coverBytes(file: File): ByteArray? = runCatching {
+    // BitmapFactory, because ImageDecoder needs Android 9 and the app runs on 8.
+    val options = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    android.graphics.BitmapFactory.decodeFile(file.path, options)
+    options.inSampleSize = maxOf(1, maxOf(options.outWidth, options.outHeight) / 1024)
+    options.inJustDecodeBounds = false
+    android.graphics.BitmapFactory.decodeFile(file.path, options)?.let { coverBytes(it) }
+}.getOrNull()

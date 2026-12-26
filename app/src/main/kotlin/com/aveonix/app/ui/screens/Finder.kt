@@ -51,13 +51,14 @@ internal fun decode(path: String, kind: FileKind, max: Int): Bitmap? = runCatchi
         o.inJustDecodeBounds = false
         return read(o)
     }
-    if (kind == FileKind.IMAGE) return@runCatching image { BitmapFactory.decodeFile(path, it) }
+    if (kind == FileKind.IMAGE) return@runCatching image { BitmapFactory.decodeFile(path, it) }?.let { com.aveonix.app.data.upright(path, it) }
     val media = MediaMetadataRetriever()
     try {
         media.setDataSource(path)
         if (kind == FileKind.VIDEO) {
             media.frameAtTime?.let {
-                val scale = minOf(1f, max.toFloat() / maxOf(it.width, it.height))
+                // Sized by the short side, so a cropped square stays sharp.
+                val scale = minOf(1f, max.toFloat() / minOf(it.width, it.height))
                 Bitmap.createScaledBitmap(it, (it.width * scale).toInt(), (it.height * scale).toInt(), true)
             }
         } else {
@@ -70,9 +71,9 @@ internal fun decode(path: String, kind: FileKind, max: Int): Bitmap? = runCatchi
 
 /** A thumbnail where the file has one, otherwise its glyph. */
 @Composable
-fun Thumb(entry: FileEntry, modifier: Modifier, max: Int = 384, fit: ContentScale = ContentScale.Crop, badge: Boolean = true) {
+fun Thumb(entry: FileEntry, modifier: Modifier, max: Int = 512, fit: ContentScale = ContentScale.Crop, badge: Boolean = true) {
     val tint = kindTint(entry.kind)
-    val key = "${entry.path}|${entry.modified}|$max"
+    val key = "${entry.path}|${entry.modified}|$max|hd"
     val media = entry.kind == FileKind.IMAGE || entry.kind == FileKind.VIDEO || entry.kind == FileKind.AUDIO
     val folder = File(LocalContext.current.cacheDir, "thumbs")
     val picture by produceState(cache.get(key), key) {
@@ -83,7 +84,7 @@ fun Thumb(entry: FileEntry, modifier: Modifier, max: Int = 384, fit: ContentScal
                 runCatching {
                     folder.mkdirs()
                     saved.outputStream().use {
-                        made.compress(if (made.hasAlpha()) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 90, it)
+                        made.compress(if (made.hasAlpha()) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 95, it)
                     }
                 }
             })?.also { cache.put(key, it) }
@@ -126,7 +127,7 @@ private fun PlayBadge() {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun GridCell(entry: FileEntry, selected: Boolean, modifier: Modifier, onClick: () -> Unit, onLongClick: () -> Unit) {
+fun GridCell(entry: FileEntry, selected: Boolean, modifier: Modifier, onClick: () -> Unit, onLongClick: () -> Unit, note: String? = null) {
     Column(modifier.padding(3.dp).combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
         Box(contentAlignment = Alignment.Center) {
             Thumb(entry, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(if (selected) 40.dp else 10.dp)))
@@ -135,6 +136,7 @@ fun GridCell(entry: FileEntry, selected: Boolean, modifier: Modifier, onClick: (
             }
         }
         Text(entry.name, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        note?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
     }
 }
 

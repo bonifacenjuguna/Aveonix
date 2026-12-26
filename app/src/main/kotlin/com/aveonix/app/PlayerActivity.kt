@@ -17,6 +17,8 @@ import com.aveonix.app.ui.video.VideoScreen
  * the player, and the rest of the app stays in Recents.
  */
 class PlayerActivity : ComponentActivity() {
+    private var handedOver = false
+
     companion object {
         /** The main screen's model, so both screens drive the same player. */
         var shared: AveonixViewModel? = null
@@ -68,6 +70,7 @@ class PlayerActivity : ComponentActivity() {
                         else if (video.floating) {
                             // Not a "user is leaving" moment, so it must not start Picture-in-Picture.
                             startActivity(Intent(this@PlayerActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION))
+                            handedOver = true
                             finishAndRemoveTask()
                         }
                     }
@@ -95,7 +98,7 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onDestroy() {
         // Swiped away from Recents: stop the video with it.
-        if (isFinishing) shared?.video?.let { if (!it.floating) it.close() }
+        if (isFinishing && !handedOver) shared?.video?.let { if (!it.floating) it.close() }
         pip = false
         showing = false
         super.onDestroy()

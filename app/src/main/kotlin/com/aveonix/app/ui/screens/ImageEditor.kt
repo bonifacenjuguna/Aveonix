@@ -308,22 +308,22 @@ fun ImageEditor(entry: FileEntry, onClose: () -> Unit, onSaved: () -> Unit) {
             onDismissRequest = {},
             title = { Text("Continue your last edit?") },
             confirmButton = {
-                TextButton({
+                com.aveonix.app.ui.IconAct({
                     edit = found
                     settled = found
                     nextId = (found.items.maxOfOrNull { it.id } ?: 0L) + 1
                     draft = null
-                }) { Text("Continue") }
+                }, label = "Continue")
             },
-            dismissButton = { TextButton({ PhotoDrafts.delete(context, entry.path); draft = null }) { Text("Start over") } },
+            dismissButton = { com.aveonix.app.ui.IconAct({ PhotoDrafts.delete(context, entry.path); draft = null }, label = "Start over") },
         )
     }
 
     Column(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) { detectTapGestures { } }.safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton({ close() }) { Icon(Glyphs.Close, stringResource(R.string.close), tint = Color.White) }
-            IconButton({ undo() }, enabled = past.isNotEmpty()) { Icon(Glyphs.Undo, "Undo", tint = if (past.isEmpty()) Grey else Color.White) }
-            IconButton({ redo() }, enabled = future.isNotEmpty()) { Icon(Glyphs.Redo, "Redo", tint = if (future.isEmpty()) Grey else Color.White) }
+            com.aveonix.app.ui.WordButton({ close() }, Glyphs.Close, stringResource(R.string.close), tint = Color.White)
+            com.aveonix.app.ui.WordButton({ undo() }, Glyphs.Undo, "Undo", enabled = past.isNotEmpty(), tint = if (past.isEmpty()) Grey else Color.White)
+            com.aveonix.app.ui.WordButton({ redo() }, Glyphs.Redo, "Redo", enabled = future.isNotEmpty(), tint = if (future.isEmpty()) Grey else Color.White)
             Spacer(Modifier.weight(1f))
             TextButton(
                 { change(PhotoEdit()); ratio = null; selected = null }, enabled = changed && !saving,
@@ -648,7 +648,7 @@ fun ImageEditor(entry: FileEntry, onClose: () -> Unit, onSaved: () -> Unit) {
             }
             if (saving) Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 CircularProgressIndicator(color = Accent)
-                TextButton({ confirm = true }) { Text("Cancel") }
+                com.aveonix.app.ui.IconAct({ confirm = true }, label = "Cancel")
             }
             // Bottom right corner of the preview area.
             Box(
@@ -869,13 +869,13 @@ fun ImageEditor(entry: FileEntry, onClose: () -> Unit, onSaved: () -> Unit) {
             onDismissRequest = { typing = null },
             text = { OutlinedTextField(text, { text = it.take(160) }, singleLine = id == -1L, maxLines = 4) },
             confirmButton = {
-                TextButton({
+                com.aveonix.app.ui.IconAct({
                     typing = null
                     if (id == -1L) change(edit.copy(caption = text.trim()))
                     else if (text.isNotBlank()) {
                         if (id == 0L) add(text.trim(), false) else { update(id) { it.copy(text = text.trim()) }; keep() }
                     }
-                }) { Text("Done") }
+                }, label = "Done")
             },
         )
     }
@@ -911,14 +911,14 @@ fun ImageEditor(entry: FileEntry, onClose: () -> Unit, onSaved: () -> Unit) {
     if (confirm && saving) AlertDialog(
         onDismissRequest = { confirm = false },
         title = { Text("Stop saving?") },
-        confirmButton = { TextButton({ cancel.set(true); confirm = false }) { Text("Stop") } },
-        dismissButton = { TextButton({ confirm = false }) { Text("Keep going") } },
+        confirmButton = { com.aveonix.app.ui.IconAct({ cancel.set(true); confirm = false }, label = "Stop") },
+        dismissButton = { com.aveonix.app.ui.IconAct({ confirm = false }, label = "Keep going") },
     )
     if (exporting) AlertDialog(
         onDismissRequest = { exporting = false },
         title = { Text("Save a copy") },
-        confirmButton = { TextButton({ store() }) { Text("Save") } },
-        dismissButton = { TextButton({ exporting = false }) { Text("Cancel") } },
+        confirmButton = { com.aveonix.app.ui.IconAct({ store() }, label = "Save") },
+        dismissButton = { com.aveonix.app.ui.IconAct({ exporting = false }, label = "Cancel") },
         text = {
             Column {
                 Pills { listOf("Auto", "JPG", "PNG", "WEBP").forEach { Pill(it, format == it) { format = it } } }
@@ -931,8 +931,8 @@ fun ImageEditor(entry: FileEntry, onClose: () -> Unit, onSaved: () -> Unit) {
     if (asking) AlertDialog(
         onDismissRequest = { asking = false },
         title = { Text(stringResource(R.string.edit_discard)) },
-        confirmButton = { TextButton({ asking = false; PhotoDrafts.delete(context, entry.path); onClose() }) { Text(stringResource(R.string.edit_discard_yes)) } },
-        dismissButton = { TextButton({ asking = false }) { Text(stringResource(R.string.edit_keep)) } },
+        confirmButton = { com.aveonix.app.ui.IconAct({ asking = false; PhotoDrafts.delete(context, entry.path); onClose() }, label = stringResource(R.string.edit_discard_yes)) },
+        dismissButton = { com.aveonix.app.ui.IconAct({ asking = false }, label = stringResource(R.string.edit_keep)) },
     )
 }
 

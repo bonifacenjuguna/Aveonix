@@ -40,7 +40,7 @@ internal fun Licenses(close: () -> Unit) {
         Surface(Modifier.fillMaxSize()) {
             LazyColumn(Modifier.safeDrawingPadding(), contentPadding = PaddingValues(bottom = 40.dp)) {
                 item {
-                    IconButton(close) { Icon(Glyphs.Back, "Back") }
+                    com.aveonix.app.ui.WordButton(close, Glyphs.Back, "Back")
                     Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
                         Text("Open source", style = MaterialTheme.typography.headlineLarge)
                         Text("Aveonix stands on the work of these people. Thank you.", color = MaterialTheme.colorScheme.primary)

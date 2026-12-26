@@ -64,6 +64,14 @@ class Sound(context: Context, session: Int) {
         apply()
     }
 
+    /** Every band level and no added bass. On or off stays as it was. */
+    fun flat() {
+        levels = List(count) { 0 }
+        bass = 0
+        chosen = presets.indexOf("Flat")
+        apply()
+    }
+
     fun bassTo(value: Int) {
         bass = value
         apply()

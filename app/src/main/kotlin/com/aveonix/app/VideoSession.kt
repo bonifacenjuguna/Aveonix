@@ -35,6 +35,8 @@ enum class Frame(val label: Int) {
     WIDE(R.string.frame_wide), CLASSIC(R.string.frame_classic), ORIGINAL(R.string.frame_original)
 }
 
+val SUBTITLE_TYPES = setOf("srt", "vtt", "ass", "ssa", "smi", "sami", "ttml", "dfxp", "sub", "sbv", "lrc")
+
 data class Track(val index: Int, val language: String)
 
 /** The video being watched. It outlives the screen's shape: full, floating and Picture-in-Picture share it. */
@@ -87,7 +89,21 @@ class VideoSession(private val context: Context, private val player: Player) {
     var delay by mutableIntStateOf(0)
     var textSize by mutableIntStateOf(store.prefs.getInt("text_size", 18))
         private set
-    var textBack by mutableStateOf(store.prefs.getBoolean("text_back", true))
+    /** 0 none, 1 black, 2 white. */
+    var textBack by mutableIntStateOf(store.prefs.getInt("sub_back", if (store.prefs.getBoolean("text_back", true)) 1 else 0))
+        private set
+    var textX by mutableFloatStateOf(store.prefs.getFloat("sub_x", 0f))
+        private set
+    var textUp by mutableFloatStateOf(store.prefs.getFloat("sub_up", 0f))
+        private set
+    var dubName by mutableStateOf<String?>(null)
+        private set
+    private var dubUri: android.net.Uri? = null
+    private var dub: MediaPlayer? = null
+    private var dubReady = false
+    var audioDelay by mutableIntStateOf(0)
+        private set
+    var muted by mutableStateOf(false)
         private set
     val subtitle get() = if (subtitleFile != null) Subtitles.textAt(cues, (position - delay).toLong()) else embedded
 
@@ -121,6 +137,7 @@ class VideoSession(private val context: Context, private val player: Player) {
     private var media: MediaPlayer? = null
     private var surface: Surface? = null
     private var seekingTo = -1
+    private var resumeAt = 0
     private var nextSeek = -1
     private var saved = 0L
     private val main = Handler(Looper.getMainLooper())
@@ -158,6 +175,13 @@ class VideoSession(private val context: Context, private val player: Player) {
 
     fun open(list: List<FileEntry>, at: Int) {
         val chosen = list.getOrNull(at) ?: return
+        if (chosen.path == current?.path && media != null && !failed) {
+            queue = list.filter { it.kind == FileKind.VIDEO }
+            index = queue.indexOfFirst { it.path == chosen.path }.coerceAtLeast(0)
+            floating = false
+            play()
+            return
+        }
         remember()
         player.pause()
         queue = list.filter { it.kind == FileKind.VIDEO }
@@ -178,6 +202,7 @@ class VideoSession(private val context: Context, private val player: Player) {
     }
 
     private fun fresh() {
+        resumeAt = 0
         wanted = true
         repairs = 0
         load()
@@ -208,7 +233,13 @@ class VideoSession(private val context: Context, private val player: Player) {
         val start = loopStart
         val end = loopEnd
         val words = subtitleFile
+        if (position > 0) resumeAt = position
+        val voice = dubUri
+        val voiceName = dubName
+        val voiceDelay = audioDelay
         load()
+        audioDelay = voiceDelay
+        if (voice != null && voiceName != null) useDub(voice, voiceName)
         delay = keptDelay
         zoom = keptZoom
         turn = keptTurn
@@ -223,6 +254,9 @@ class VideoSession(private val context: Context, private val player: Player) {
     private fun load() {
         release()
         val entry = current ?: return
+        dropDub()
+        audioDelay = 0
+        muted = false
         failed = false
         ended = false
         position = 0
@@ -252,9 +286,11 @@ class VideoSession(private val context: Context, private val player: Player) {
         }
         next.setOnPreparedListener {
             ready = true
+            volume()
             duration = it.duration.coerceAtLeast(0)
             readTracks(it)
-            val left = store.position(entry.path)
+            val left = if (resumeAt > 0) resumeAt else store.position(entry.path)
+            resumeAt = 0
             if (left in 1 until duration) {
                 seek(left)
                 if (repairs == 0) resumedFrom = left
@@ -278,6 +314,7 @@ class VideoSession(private val context: Context, private val player: Player) {
             } else {
                 playing = false
                 ended = true
+                syncDub()
                 position = duration
                 store.save(entry.path, duration, duration)
                 publish()
@@ -303,6 +340,7 @@ class VideoSession(private val context: Context, private val player: Player) {
 
     fun chooseAudio(track: Int) {
         val m = media ?: return
+        dropDub()
         runCatching {
             m.selectTrack(track)
             audioTrack = track
@@ -313,7 +351,7 @@ class VideoSession(private val context: Context, private val player: Player) {
     private fun findSubtitles(entry: FileEntry) {
         val file = File(entry.path)
         val base = file.nameWithoutExtension
-        subtitleFiles = file.parentFile?.listFiles { f -> f.isFile && f.extension.lowercase() in setOf("srt", "vtt") }
+        subtitleFiles = file.parentFile?.listFiles { f -> f.isFile && f.extension.lowercase() in SUBTITLE_TYPES }
             ?.sortedBy { it.name.lowercase() }.orEmpty()
         subtitleFile = null
         cues = emptyList()
@@ -362,10 +400,85 @@ class VideoSession(private val context: Context, private val player: Player) {
         embedded = ""
     }
 
-    fun style(size: Int, back: Boolean) {
+    fun style(size: Int = textSize, back: Int = textBack, x: Float = textX, up: Float = textUp) {
         textSize = size
         textBack = back
-        store.prefs.edit { putInt("text_size", size).putBoolean("text_back", back) }
+        textX = x
+        textUp = up
+        store.prefs.edit { putInt("text_size", size).putInt("sub_back", back).putFloat("sub_x", x).putFloat("sub_up", up) }
+    }
+
+    fun resetSubtitleStyle() {
+        delay = 0
+        style(18, 1, 0f, 0f)
+    }
+
+    private fun volume() {
+        val v = if (muted || dubUri != null) 0f else 1f
+        runCatching { media?.setVolume(v, v) }
+        val d = if (muted) 0f else 1f
+        runCatching { dub?.setVolume(d, d) }
+    }
+
+    fun mute(on: Boolean) {
+        muted = on
+        volume()
+    }
+
+    fun shiftAudio(to: Int) {
+        audioDelay = to
+        syncDub(true)
+    }
+
+    fun useDub(uri: android.net.Uri, name: String) {
+        dropDub()
+        val next = MediaPlayer()
+        dub = next
+        dubUri = uri
+        dubName = name
+        next.setAudioAttributes(attributes)
+        next.audioSessionId = player.sessionId
+        next.setOnPreparedListener {
+            dubReady = true
+            volume()
+            syncDub(true)
+        }
+        next.setOnErrorListener { _, _, _ ->
+            dropDub()
+            android.widget.Toast.makeText(context, R.string.audio_bad, android.widget.Toast.LENGTH_SHORT).show()
+            true
+        }
+        runCatching {
+            next.setDataSource(context, uri)
+            next.prepareAsync()
+        }.onFailure { dropDub() }
+    }
+
+    fun dropDub() {
+        dub?.release()
+        dub = null
+        dubUri = null
+        dubName = null
+        dubReady = false
+        volume()
+    }
+
+    /** Keeps imported audio beside the picture. [jump] re-seeks; otherwise only real drift does. */
+    private fun syncDub(jump: Boolean = false) {
+        val d = dub ?: return
+        if (!dubReady) return
+        runCatching {
+            val at = position - audioDelay
+            val inside = at >= 0 && at < d.duration
+            val rate = if (boosted) 2f else speed
+            if (inside && (jump || kotlin.math.abs(d.currentPosition - at) > 300)) d.seekTo(at.toLong(), MediaPlayer.SEEK_CLOSEST)
+            if (inside && playing && !ended) {
+                if (!d.isPlaying || d.playbackParams.speed != rate) {
+                    d.playbackParams = d.playbackParams.setSpeed(rate)
+                    d.start()
+                }
+            } else if (d.isPlaying) d.pause()
+        }
     }
 
     fun chooseFrame(value: Frame) {
@@ -396,6 +509,7 @@ class VideoSession(private val context: Context, private val player: Player) {
         runCatching { m.playbackParams = m.playbackParams.setSpeed(if (boosted) 2f else speed) }
         m.start()
         playing = true
+        syncDub(true)
         publish()
     }
 
@@ -403,6 +517,7 @@ class VideoSession(private val context: Context, private val player: Player) {
         wanted = false
         if (ready && playing) runCatching { media?.pause() }
         playing = false
+        syncDub()
         remember()
         publish()
     }
@@ -415,6 +530,7 @@ class VideoSession(private val context: Context, private val player: Player) {
         val target = to.coerceIn(0, duration)
         position = target
         ended = false
+        syncDub(true)
         if (seekingTo >= 0) {
             nextSeek = target
             return
@@ -467,6 +583,7 @@ class VideoSession(private val context: Context, private val player: Player) {
         if (!playing) healthySince = now else if (repairs > 0 && now - healthySince > 10_000) repairs = 0
         if (seekingTo >= 0) return
         position = actual
+        syncDub()
         if (loopEnd > 0 && position >= loopEnd) seek(loopStart)
         if (playing && now - saved > 5_000) {
             saved = now
@@ -555,6 +672,9 @@ class VideoSession(private val context: Context, private val player: Player) {
         textTracks = emptyList()
         media?.release()
         media = null
+        dub?.release()
+        dub = null
+        dubReady = false
     }
 
     fun close() {

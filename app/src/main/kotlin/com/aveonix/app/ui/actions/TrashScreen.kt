@@ -120,17 +120,15 @@ fun TrashScreen(model: AveonixViewModel) {
             Box {
                 Column(Modifier.safeDrawingPadding()) {
                     Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton({ if (selecting) stop() else model.closeTrash() }) {
-                            Icon(if (selecting) Glyphs.Close else Glyphs.Back, stringResource(R.string.close))
-                        }
+                        com.aveonix.app.ui.WordButton({ if (selecting) stop() else model.closeTrash() }, if (selecting) Glyphs.Close else Glyphs.Back, stringResource(R.string.close))
                         Text(
                             if (selecting) pluralStringResource(R.plurals.trash_items, picked.size, picked.size) else stringResource(R.string.drawer_trash),
                             Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.headlineSmall,
                         )
-                        if (selecting) TextButton({ toggle(entries) }) { Text(stringResource(R.string.trash_select_all)) }
+                        if (selecting) com.aveonix.app.ui.IconAct({ toggle(entries) }, label = stringResource(R.string.trash_select_all))
                         else {
-                            if (entries.isNotEmpty()) TextButton({ selecting = true }) { Text(stringResource(R.string.trash_select)) }
-                            IconButton({ sheet = TrashSheet.Settings }) { Icon(Glyphs.Gear, stringResource(R.string.trash_settings)) }
+                            if (entries.isNotEmpty()) com.aveonix.app.ui.IconAct({ selecting = true }, label = stringResource(R.string.trash_select))
+                            com.aveonix.app.ui.WordButton({ sheet = TrashSheet.Settings }, Glyphs.Gear, stringResource(R.string.trash_settings))
                         }
                     }
                     // The rule in force, tappable to change it.
@@ -158,6 +156,8 @@ fun TrashScreen(model: AveonixViewModel) {
                             Text(stringResource(R.string.trash_empty), Modifier.padding(top = 12.dp))
                         }
                         val scroll = rememberLazyListState()
+                var sortedBy by remember { mutableStateOf(orderAt) }
+                LaunchedEffect(orderAt) { if (sortedBy != orderAt) { sortedBy = orderAt; scroll.scrollToItem(0) } }
                         LazyColumn(Modifier.fillMaxSize().fastScroll(scroll), state = scroll, contentPadding = PaddingValues(vertical = 8.dp)) {
                             groups.forEach { (title, list) ->
                                 if (title != null) item(key = title) {

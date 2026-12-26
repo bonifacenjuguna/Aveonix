@@ -4,6 +4,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow 
 
 ## [Unreleased]
 
+- Better keyframes: one-tap button, stepping, motion styles, draggable diamonds, push in and pull out.
+- Keyframes for video framing (zoom, position) and for text and stickers (position, size, turn, opacity).
+- Timeline dragging: edge scrolling, landing line, live length, better snapping, hold to pick up text and music.
+- Video editor: cut before or after the playhead, frame stepping, move and reset clips, speed and volume on all clips, timing for text, stickers and music.
+- Fixed: words under icons on screens, bars and viewers across the app, not only in prompts.
+- Storage home screen widget; words under icons in prompts and sheets; new fast-scroll handle.
+- Folder sizes while browsing (off by default, in the menu); clearer menu icons.
+- Text editor: undo, redo, find and replace, line numbers, wrap, text size, go to line, JSON check and format, safe saving.
+- Folder sizes and Organise Downloads with undo.
+- Coloured tools, sharper upright thumbnails, icon buttons, layouts and sorting remembered.
+- Resize and convert pictures, make PDFs from pictures, remove hidden photo details.
+- Fixed: Equalizer from the full player now opens over the player.
+- Batch rename: find and replace, letter case, date, numbering, live preview, undo.
+- Compare two files byte for byte, with SHA-256.
+- Equalizer opens as a bottom sheet with upright bands and a Reset button; tap the speed reading for 1x.
 - Privacy policy readable in About; Google Play text in docs/play.md.
 - "Not now" on first launch; a plain prompt on Home asks for file access later.
 - About shows what is allowed, with a way to revoke it in Android settings.

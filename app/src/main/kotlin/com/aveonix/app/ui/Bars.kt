@@ -82,7 +82,7 @@ private fun Modifier.asSlider(
     setProgress { change(it.coerceIn(range.start, range.endInclusive)); done(); true }
 }
 
-/** The players' bar: a hair line that swells under the finger, with a slim glowing needle. */
+/** The players' bar: a hair line that swells under the finger, with a round glowing knob. */
 @Composable
 fun SeekBar(
     value: Float,
@@ -97,6 +97,7 @@ fun SeekBar(
     val change = rememberUpdatedState(onValueChange)
     val done = rememberUpdatedState(onValueChangeFinished)
     val thick by animateDpAsState(if (held.value) 6.dp else 3.dp, label = "thick")
+    val knob by animateDpAsState(if (held.value) 9.dp else 6.dp, label = "knob")
     val part = ((value - valueRange.start) / (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.0001f)).coerceIn(0f, 1f)
     Canvas(
         modifier.fillMaxWidth().height(28.dp).alpha(if (enabled) 1f else 0.4f)
@@ -108,11 +109,11 @@ fun SeekBar(
         val at = size.width * part
         drawRoundRect(ink.copy(alpha = 0.22f), Offset(0f, y), Size(size.width, line), CornerRadius(line))
         drawRoundRect(ink, Offset(0f, y), Size(at, line), CornerRadius(line))
-        val wide = 3.dp.toPx()
-        val tall = (if (held.value) 16.dp else 11.dp).toPx()
-        val x = (at - wide / 2).coerceIn(0f, size.width - wide)
-        drawRoundRect(ink.copy(alpha = 0.18f), Offset(x - wide, center.y - tall / 2 - wide), Size(wide * 3, tall + wide * 2), CornerRadius(wide * 2))
-        drawRoundRect(ink, Offset(x, center.y - tall / 2), Size(wide, tall), CornerRadius(wide))
+        // A round knob: 12 dp at rest, 18 dp under the finger, never hanging off an end.
+        val radius = knob.toPx()
+        val spot = Offset(at.coerceIn(radius, maxOf(radius, size.width - radius)), center.y)
+        drawCircle(ink.copy(alpha = 0.18f), radius + 3.dp.toPx(), spot)
+        drawCircle(ink, radius, spot)
     }
 }
 

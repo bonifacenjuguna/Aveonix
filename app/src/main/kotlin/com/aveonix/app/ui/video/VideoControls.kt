@@ -61,15 +61,7 @@ fun clock(ms: Int): String {
 
 @Composable
 private fun Press(icon: ImageVector, label: Int, size: Int = 48, on: Boolean = false, click: () -> Unit) {
-    IconButton(click, Modifier.size(size.dp)) {
-        // A filled circle marks a control that is switched on.
-        Icon(
-            icon, stringResource(label),
-            Modifier.background(if (on) Color.White.copy(alpha = 0.3f) else Color.Transparent, CircleShape)
-                .padding(6.dp).size((size / 2).coerceAtLeast(22).dp),
-            tint = Color.White,
-        )
-    }
+    com.aveonix.app.ui.WordButton(click, icon, stringResource(label), Modifier.defaultMinSize(size.dp, size.dp), tint = Color.White, on = on)
 }
 
 /** White on a shade over the picture; the accent follows the theme. */
@@ -230,7 +222,7 @@ private fun Resumed(video: VideoSession, modifier: Modifier) {
     Surface(modifier = modifier, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.resumed_at, clock(video.resumedFrom)), style = MaterialTheme.typography.bodyMedium)
-            TextButton({ video.seek(0); video.resumedFrom = 0 }) { Text(stringResource(R.string.start_over)) }
+            com.aveonix.app.ui.IconAct({ video.seek(0); video.resumedFrom = 0 }, label = stringResource(R.string.start_over))
         }
     }
 }

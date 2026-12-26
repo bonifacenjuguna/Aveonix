@@ -53,7 +53,7 @@ private class Over(
     override fun getBitmap(presentationTimeUs: Long): Bitmap {
         val time = presentationTimeUs / 1000
         // Redrawn only when something changes, so long exports stay quick.
-        val key: Any = if (alive(project, time)) time else project.titles.filter { time >= it.start && time < it.end }
+        val key: Any = if (alive(project, time) || project.titles.any { it.from >= 0 && time >= it.start && time < it.end }) time else project.titles.filter { time >= it.start && time < it.end }
         if (key != drawn) {
             bitmap.eraseColor(0)
             paintOver(Canvas(bitmap), bitmap.width.toFloat(), bitmap.height.toFloat(), project, time, old, images)
@@ -88,7 +88,18 @@ private fun compose(
         video += Presentation.createForWidthAndHeight(
             width, height, if (project.fill) Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP else Presentation.LAYOUT_SCALE_TO_FIT,
         )
-        if (clip.zoom != 1f || clip.panX != 0f || clip.panY != 0f) {
+        if (clip.keys.isNotEmpty()) {
+            // Frame times are counted from the clip's first frame, before any speed change.
+            var first = -1L
+            video += MatrixTransformation { us ->
+                if (first < 0) first = us
+                val pose = clip.at(clip.from + (us - first) / 1000)
+                android.graphics.Matrix().apply {
+                    postScale(pose.zoom, pose.zoom)
+                    postTranslate(pose.panX * 2, -pose.panY * 2)
+                }
+            }
+        } else if (clip.zoom != 1f || clip.panX != 0f || clip.panY != 0f) {
             val matrix = android.graphics.Matrix().apply {
                 postScale(clip.zoom, clip.zoom)
                 postTranslate(clip.panX * 2, -clip.panY * 2)

@@ -36,6 +36,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import com.aveonix.core.Arrange
 import com.aveonix.core.BatchRename
+import com.aveonix.core.RenameRule
+import com.aveonix.core.RenameState
 import com.aveonix.core.FileKinds
 import com.aveonix.core.SortOrder
 import com.aveonix.core.Zips
@@ -49,7 +51,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 enum class Tab { HOME, BROWSE, TOOLS, STORAGE }
 
 /** Pages inside Storage; null is the overview. */
-enum class StoragePage { RECLAIM, DUPLICATES, CLEAN_UP }
+enum class ImageTool { RESIZE, PDF, CLEAN }
+
+enum class StoragePage { RECLAIM, DUPLICATES, CLEAN_UP, SIZES, ORGANISE }
 
 /** [count] items left the Trash; [failed] stayed. */
 data class TrashDone(val count: Int, val bytes: Long, val restored: Boolean, val failed: Int)
@@ -72,6 +76,7 @@ data class Busy(val kind: OpKind, val fraction: Float)
 sealed interface Notice {
     data class Text(val message: Int) : Notice
     data class Plain(val message: String) : Notice
+    data class Undo(val message: String, val undo: () -> Unit) : Notice
     data class Finished(val kind: OpKind, val report: OpReport, val undo: (() -> Unit)? = null) : Notice
 }
 
@@ -157,6 +162,7 @@ class AveonixViewModel(
             return
         }
         askingAccess = false
+        folderBytes.clear()
         revision++
         measureApps()
         viewModelScope.launch {
@@ -203,9 +209,13 @@ class AveonixViewModel(
     var sort: SortOrder
         get() = sortState
         set(value) {
+            if (value != sortState) sortTurn++
             sortState = value
             choices.edit().putInt("sort_order", value.ordinal).apply()
         }
+    /** Goes up with every new sort, so lists start again from the top. */
+    var sortTurn by mutableStateOf(0)
+        private set
     var only by mutableStateOf<FileKind?>(null)
     /** "Not now" was chosen, so the app opens without file access from then on. */
     var skippedAccess by mutableStateOf(choices.getBoolean("access_later", false))
@@ -264,6 +274,17 @@ class AveonixViewModel(
     }
 
     fun shown(entries: List<FileEntry>) = Arrange.apply(if (query.isBlank()) entries else found, sort, only)
+
+    var setAs by mutableStateOf<String?>(null)
+    var showSizes by mutableStateOf(preferences.showSizes)
+        private set
+    /** Folder path to bytes, measured once until the next refresh. */
+    val folderBytes = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    fun chooseShowSizes(show: Boolean) {
+        showSizes = show
+        preferences.showSizes = show
+    }
 
     var showHidden by mutableStateOf(preferences.showHidden)
         private set
@@ -445,26 +466,62 @@ class AveonixViewModel(
     /** The song open in the audio editor. */
     var audioEdit by mutableStateOf<String?>(null)
     var videoEdit by mutableStateOf<String?>(null)
+    var videoExtra: List<String> = emptyList() // picked along with it, joined on once it opens
     var audioPage by mutableStateOf<AudioPage?>(null)
 
     var renaming by mutableStateOf<List<String>?>(null)
 
-    fun batchRename(base: String) {
+    var imageTool by mutableStateOf<Pair<ImageTool, List<String>>?>(null)
+
+    fun openImages(tool: ImageTool, paths: Collection<String>) {
+        clearSelection()
+        imageTool = tool to paths.toList()
+    }
+
+    fun filesMade(paths: List<String>) = changed(OpReport(touched = paths))
+
+    fun showInFolder(file: File) {
+        val root = volumes.firstOrNull { file.path.startsWith(it.path) } ?: return
+        imageTool = null
+        collection = null
+        select(Tab.BROWSE)
+        browse(root.path, file.parent ?: root.path)
+    }
+
+    /** The two files being compared. */
+    var comparing by mutableStateOf<List<String>?>(null)
+
+    fun compare(paths: Collection<String>) {
+        clearSelection()
+        comparing = paths.sorted()
+    }
+
+    fun batchRename(rule: RenameRule) {
         val paths = renaming ?: return
-        if (FileNames.problem(base.trim()) != null) return show(R.string.problem_failed)
         renaming = null
         clearSelection()
+        val moves = BatchRename.plan(paths.map(::File), rule).filter { it.state == RenameState.READY }.map { it.from to it.to }
+        rename(moves, undoable = true)
+    }
+
+    private fun rename(moves: List<Pair<File, File>>, undoable: Boolean) {
         viewModelScope.launch {
-            val reports = withContext(Dispatchers.IO) {
-                val names = BatchRename.names(paths.map { File(it).name }, base)
-                paths.zip(names).map { (path, name) ->
-                    journaled(File(path).parent.orEmpty()) { FileOps.rename(File(path), name) }
-                }
+            var touched = emptyList<String>()
+            val done = withContext(Dispatchers.IO) {
+                val before = moves.flatMap { (from, _) -> from.walkTopDown().map { it.path }.toList() }
+                val done = moves.groupBy { it.first.parent.orEmpty() }.flatMap { (folder, list) -> journaled(folder) { BatchRename.apply(list) } }
+                touched = before + done.flatMap { (_, to) -> to.walkTopDown().map { it.path }.toList() }
+                done
             }
-            // A taken name is left alone, never overwritten.
-            val failed = reports.count { it.problem != null }
-            show(if (failed == 0) R.string.renamed_all else R.string.renamed_some)
-            changed(OpReport(touched = reports.flatMap { it.touched }))
+            // Favourites follow their files.
+            val moved = done.associate { (from, to) -> from.path to to.path }
+            favorites = favorites.map { moved[it] ?: it }.toSet()
+            preferences.favorites = favorites
+            changed(OpReport(touched = touched))
+            val failed = moves.size - done.size
+            val text = (if (undoable) "Renamed ${done.size}" else "Put back ${done.size}") + if (failed > 0) ", $failed failed" else ""
+            notice = if (undoable && done.isNotEmpty()) Notice.Undo(text) { rename(done.map { (from, to) -> to to from }, undoable = false) }
+            else Notice.Plain(text)
         }
     }
 
@@ -829,6 +886,9 @@ class AveonixViewModel(
         }
     }
 
+    /** Unsaved text survives the screen being rebuilt. */
+    var editor by mutableStateOf<com.aveonix.app.ui.TextSession?>(null)
+
     fun show(message: Int) {
         notice = Notice.Text(message)
     }
@@ -913,6 +973,7 @@ class AveonixViewModel(
             "favorites" -> openFavorites()
             "downloads" -> openCategory(Category.DOWNLOADS)
             "trash" -> openTrash()
+            "storage" -> select(Tab.STORAGE)
         }
     }
 

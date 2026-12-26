@@ -53,7 +53,7 @@ fun HiddenFiles(model: AveonixViewModel, close: () -> Unit) {
     val items = list.orEmpty()
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(close) { Icon(Glyphs.Back, "Back") }
+            com.aveonix.app.ui.WordButton(close, Glyphs.Back, "Back")
             Column(Modifier.weight(1f).padding(start = 8.dp)) {
                 Text("Hidden files", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
                 if (items.isNotEmpty()) {
@@ -63,9 +63,7 @@ fun HiddenFiles(model: AveonixViewModel, close: () -> Unit) {
             }
             if (items.isNotEmpty()) {
                 val all = picked.size == items.size
-                TextButton({ picked = if (all) emptySet() else items.map { it.entry.box.path }.toSet() }) {
-                    Text(if (all) "Clear" else "Select all")
-                }
+                com.aveonix.app.ui.IconAct({ picked = if (all) emptySet() else items.map { it.entry.box.path }.toSet() }, label = if (all) "Clear" else "Select all")
             }
         }
         when {

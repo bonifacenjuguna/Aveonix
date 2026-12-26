@@ -87,7 +87,7 @@ fun ClashDialog(model: AveonixViewModel) {
         onDismissRequest = model::dismissClash,
         title = { Text(stringResource(R.string.clash_title)) },
         text = { Text(stringResource(R.string.clash_body)) },
-        confirmButton = { TextButton({ model.drop(where, false) }) { Text(stringResource(R.string.keep_both)) } },
-        dismissButton = { TextButton({ model.drop(where, true) }) { Text(stringResource(R.string.skip)) } },
+        confirmButton = { com.aveonix.app.ui.IconAct({ model.drop(where, false) }, label = stringResource(R.string.keep_both)) },
+        dismissButton = { com.aveonix.app.ui.IconAct({ model.drop(where, true) }, label = stringResource(R.string.skip)) },
     )
 }
