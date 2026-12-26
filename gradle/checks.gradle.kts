@@ -37,6 +37,7 @@ tasks.register("projectChecks") {
             "android.permission.MANAGE_EXTERNAL_STORAGE",
             "android.permission.READ_EXTERNAL_STORAGE",
             "android.permission.USE_BIOMETRIC",
+            "android.permission.WRITE_SETTINGS", // Set as ringtone, message tone or alarm.
             "android.permission.WRITE_EXTERNAL_STORAGE",
             "android.permission.QUERY_ALL_PACKAGES",
             "android.permission.PACKAGE_USAGE_STATS",

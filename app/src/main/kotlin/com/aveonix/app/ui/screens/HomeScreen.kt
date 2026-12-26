@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.Orientation
@@ -242,7 +241,7 @@ private fun RecentDeck(model: AveonixViewModel, modifier: Modifier) {
     LaunchedEffect(held, releases, still, media.size > 1) {
         if (held) return@LaunchedEffect
         // Finish the throw, or spring home.
-        turn.animateTo(goal, spring(dampingRatio = 0.9f, stiffness = 300f))
+        turn.animateTo(goal, com.aveonix.app.ui.theme.Motion.smooth())
         if (!still && media.size > 1) while (true) {
             delay(1800)
             side = 1f

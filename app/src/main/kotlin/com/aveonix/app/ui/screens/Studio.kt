@@ -114,7 +114,7 @@ internal fun Studio(kind: String, title: String, shortcuts: List<Pair<String, St
                                 Text("⋮", Modifier.clip(CircleShape).clickable { shown = true }.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.headlineSmall)
                                 DropdownMenu(shown, { shown = false }) {
                                     listOf("Newest first", "Largest first", "By name").forEachIndexed { n, label ->
-                                        DropdownMenuItem({ Text(if (order == n) "✓ $label" else label) }, { order = n; shown = false })
+                                        DropdownMenuItem({ Text(label) }, { order = n; shown = false }, trailingIcon = { if (order == n) Icon(com.aveonix.app.ui.icons.Glyphs.Check, null) })
                                     }
                                     DropdownMenuItem({ Text("Clear history") }, { shown = false; clearing = true })
                                 }

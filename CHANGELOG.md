@@ -62,6 +62,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow 
 - Editor history can be cleared one item at a time or all at once.
 - Not yet compiled or tested on a phone.
 
+## [1.48.0]
+
+- Import audio tracks and subtitles from inside Aveonix; more subtitle formats, position and background.
+- Set audio as ringtone, message tone or alarm.
+- Other apps can pick files from Aveonix.
+- Folder sizes on by default; fixes for videos restarting.
+- Not yet tested on a phone.
+
 ## [1.41.0]
 
 - Photo editor: Cut out removes plain backgrounds on the phone, with erase and bring back brushes.
