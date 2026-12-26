@@ -62,6 +62,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow 
 - Editor history can be cleared one item at a time or all at once.
 - Not yet compiled or tested on a phone.
 
+## [1.51.1]
+
+- Storage ring liquid: whitish on dark themes, blue on light.
+
 ## [1.51.0]
 
 - Fixed: in the video player, Delete, Info and messages now show in the player.

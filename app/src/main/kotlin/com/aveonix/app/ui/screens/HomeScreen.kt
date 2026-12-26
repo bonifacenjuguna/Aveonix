@@ -183,10 +183,13 @@ private fun StorageRing(model: AveonixViewModel) {
     LaunchedEffect(parts.size) { while (true) { delay(3200); shown = (shown + 1) % (minOf(parts.size, 3) + 1) } }
     val lit = (shown - 1).coerceAtMost(parts.lastIndex)
 
-    // The app's own dark for the water; true black once the theme is already dark.
+    // The app's whitish ink as water on dark themes, its blue on light.
     val dark = colors.background.luminance() < 0.5f
-    val ink = if (dark) Color.Black else Color(0xFF1E1F28)
-    val air = if (dark) colors.surfaceContainerHighest else colors.surfaceContainerLowest
+    val ink = if (dark) colors.onSurface else com.aveonix.app.ui.accentBlue()
+    val air = colors.surfaceContainerLowest
+    // What the figures turn to under the water.
+    val wetPaint = if (dark) colors.background else Color.White
+    val wetGlow = if (dark) Color.Transparent else Color.Black.copy(alpha = 0.6f)
 
     Column(Modifier.zIndex(1f).width(140.dp).background(colors.background, RoundedCornerShape(28.dp)).clip(RoundedCornerShape(28.dp)).tapOnly { model.select(Tab.STORAGE) }.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(140.dp), Alignment.Center) {
@@ -214,11 +217,9 @@ private fun StorageRing(model: AveonixViewModel) {
                     drawPath(water(level, radius, clock * 1.3f), ink, alpha = 0.45f)
                     val front = water(level, radius, clock * -2.1f)
                     drawPath(front, ink)
-                    // A thin lit edge, so black water still shows on a black screen.
-                    drawPath(front, Color.White.copy(alpha = 0.22f), style = Stroke(1.dp.toPx()))
                 }
             }
-            // No backing card: the figures are dark over air and turn white where the water covers them.
+            // No backing card: the figures are in the text colour over air and change where the water covers them.
             val figure = (used * 100 * rise.value).toInt()
             val figures: @Composable (Color, Color) -> Unit = { paint, glow ->
                 val soft = androidx.compose.ui.graphics.Shadow(glow, Offset(0f, 2f), 14f)
@@ -235,7 +236,7 @@ private fun StorageRing(model: AveonixViewModel) {
                     val level = center.y + radius - radius * 2 * used * rise.value
                     clipPath(water(level, radius, clock * -2.1f)) { this@drawWithContent.drawContent() }
                 },
-            ) { figures(Color.White, Color.Black) }
+            ) { figures(wetPaint, wetGlow) }
             // The phone's full size rests in the opening at the foot of the dial.
             Text(
                 Formatter.formatShortFileSize(context, total),

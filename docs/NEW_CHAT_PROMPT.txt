@@ -1,3 +1,3 @@
-1.51.0 is delivered, not yet compiled or tried on a phone. Next: fix whatever CI and the phone check find (player delete, info and messages, black storage liquid). Then the new features, starting with swipe clean-up. Follow docs/HANDOFF.md and the design rules in docs/PRODUCT.md.
+1.51.1 is delivered (storage liquid colours corrected), not yet compiled or tried on a phone. Next: fix whatever CI and the phone check find (player delete, info and messages, black storage liquid). Then the new features, starting with swipe clean-up. Follow docs/HANDOFF.md and the design rules in docs/PRODUCT.md.
 
-Current version: 1.51.0
+Current version: 1.51.1

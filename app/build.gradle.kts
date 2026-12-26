@@ -15,8 +15,8 @@ android {
         applicationId = "com.aveonix.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 66
-        versionName = "1.51.0"
+        versionCode = 67
+        versionName = "1.51.1"
         if (file("src/main/cpp/lame").exists()) ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
