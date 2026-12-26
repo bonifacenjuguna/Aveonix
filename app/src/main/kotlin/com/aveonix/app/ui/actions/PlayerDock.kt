@@ -1,5 +1,6 @@
 package com.aveonix.app.ui.actions
 
+import com.aveonix.app.ui.squareFit
 import com.aveonix.app.ui.SeekBar
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -101,8 +102,8 @@ private fun Cover(player: Player, modifier: Modifier, art: android.graphics.Bitm
 }
 
 @Composable
-private fun Control(icon: ImageVector, label: Int, size: Int = 48, glyph: Int = 24, click: () -> Unit) {
-    com.aveonix.app.ui.WordButton(click, icon, stringResource(label))
+private fun Control(icon: ImageVector, label: Int, size: Int = 48, glyph: Int = 24, words: Boolean = true, click: () -> Unit) {
+    com.aveonix.app.ui.WordButton(click, icon, stringResource(label), words = words)
 }
 
 @Composable
@@ -210,10 +211,10 @@ private fun FullPlayer(model: AveonixViewModel, shrink: () -> Unit, back: () -> 
                     detectVerticalDragGestures(onDragStart = { drag = 0f }, onDragEnd = { if (drag > 80f) shrink() }) { _, y -> drag += y }
                 }) {
                     Control(Glyphs.Back, R.string.back_label) { back() }
-                    Control(Glyphs.Resize, R.string.minimize) { shrink() }
+                    Control(Glyphs.Resize, R.string.minimize, words = false) { shrink() }
                     Spacer(Modifier.weight(1f))
                     CompositionLocalProvider(LocalContentColor provides if (path in model.favorites) Color(0xFF3B82F6) else ink) {
-                        Control(if (path in model.favorites) Glyphs.StarFilled else Glyphs.Star, if (path in model.favorites) R.string.starred else R.string.favorite) { model.toggleFavorite(path) }
+                        Control(if (path in model.favorites) Glyphs.StarFilled else Glyphs.Star, if (path in model.favorites) R.string.starred else R.string.favorite, words = false) { model.toggleFavorite(path) }
                     }
                     Box {
                         Control(Glyphs.More, R.string.info) { menu = true }
@@ -284,7 +285,7 @@ private fun FullPlayer(model: AveonixViewModel, shrink: () -> Unit, back: () -> 
                             },
                             Alignment.Center,
                         ) {
-                            Cover(player, Modifier.fillMaxWidth(0.8f).aspectRatio(1f).clip(RoundedCornerShape(28.dp)), art)
+                            Cover(player, Modifier.squareFit(0.8f).clip(RoundedCornerShape(28.dp)), art)
                         }
                     }
                     if (bar) LevelBar(level / loud.most, colors.primary, Glyphs.Volume, Modifier.align(Alignment.CenterEnd).offset(x = 20.dp), level.roundToInt())

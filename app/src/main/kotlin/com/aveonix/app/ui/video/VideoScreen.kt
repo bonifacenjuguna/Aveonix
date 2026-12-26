@@ -161,7 +161,8 @@ fun VideoScreen(model: AveonixViewModel) {
         when {
             panel != Panel.NONE -> panel = Panel.NONE
             locked -> controls = true
-            else -> video.floating = true
+            video.miniWindow -> video.floating = true
+            else -> video.close()
         }
     }
 
@@ -398,7 +399,7 @@ fun VideoScreen(model: AveonixViewModel) {
     }
 
     // A floating window stays inside the app, so only the full player goes outside it.
-    if (!video.floating) PictureInPictureSetup(activity, video, pictureAt.takeUnless { pip })
+    if (!video.floating && video.miniWindow) PictureInPictureSetup(activity, video, pictureAt.takeUnless { pip })
 }
 
 @Composable

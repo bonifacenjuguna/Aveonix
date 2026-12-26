@@ -147,7 +147,7 @@ private fun Home(model: AveonixViewModel, lock: () -> Unit, open: (Shelf) -> Uni
     val groups = remember(files) { files.groupBy { it.kind } }
     Column(Modifier.fillMaxSize()) {
         VaultBar("Vault", lock) {
-            com.aveonix.app.ui.WordButton(lock, Glyphs.Lock, "Lock vault")
+            com.aveonix.app.ui.WordButton(lock, Glyphs.Lock, "Lock vault", words = false)
             Box {
                 com.aveonix.app.ui.WordButton({ menu = true }, Glyphs.More, "More")
                 DropdownMenu(menu, { menu = false }) {
@@ -241,11 +241,11 @@ private fun ShelfPage(
 
     Column(Modifier.fillMaxSize()) {
         if (selecting) VaultBar("${chosen.size} selected", { chosenIds = emptySet() }) {
-            com.aveonix.app.ui.WordButton({ chosenIds = shown.map { it.id }.toSet() }, Glyphs.SelectAll, "Select all")
+            com.aveonix.app.ui.WordButton({ chosenIds = shown.map { it.id }.toSet() }, Glyphs.SelectAll, "Select all", words = false)
         } else VaultBar(shelf.title, back, "${shown.size} · ${Formatter.formatShortFileSize(context, shown.sumOf { it.size })}") {
             com.aveonix.app.ui.WordButton({ search = if (search == null) "" else null }, Glyphs.Search, "Search")
             Box {
-                com.aveonix.app.ui.WordButton({ sorting = true }, Glyphs.Sort, "Sort")
+                com.aveonix.app.ui.WordButton({ sorting = true }, Glyphs.Sort, "Sort", words = false)
                 DropdownMenu(sorting, { sorting = false }) {
                     Order.entries.forEach { choice ->
                         DropdownMenuItem(
@@ -255,8 +255,8 @@ private fun ShelfPage(
                     }
                 }
             }
-            if (visual) com.aveonix.app.ui.WordButton({ gridAt = 1 - gridAt }, if (grid) Glyphs.Rows else Glyphs.Grid, if (grid) "List" else "Grid")
-            com.aveonix.app.ui.WordButton(add, Glyphs.Plus, "Add files")
+            if (visual) com.aveonix.app.ui.WordButton({ gridAt = 1 - gridAt }, if (grid) Glyphs.Rows else Glyphs.Grid, if (grid) "List" else "Grid", words = false)
+            com.aveonix.app.ui.WordButton(add, Glyphs.Plus, "Add files", words = false)
         }
         search?.let { typed ->
             OutlinedTextField(

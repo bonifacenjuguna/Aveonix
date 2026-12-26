@@ -60,8 +60,8 @@ fun clock(ms: Int): String {
 }
 
 @Composable
-private fun Press(icon: ImageVector, label: Int, size: Int = 48, on: Boolean = false, click: () -> Unit) {
-    com.aveonix.app.ui.WordButton(click, icon, stringResource(label), Modifier.defaultMinSize(size.dp, size.dp), tint = Color.White, on = on)
+private fun Press(icon: ImageVector, label: Int, size: Int = 48, on: Boolean = false, words: Boolean = true, click: () -> Unit) {
+    com.aveonix.app.ui.WordButton(click, icon, stringResource(label), Modifier.defaultMinSize(size.dp, size.dp), tint = Color.White, on = on, words = words)
 }
 
 /** White on a shade over the picture; the accent follows the theme. */
@@ -94,8 +94,8 @@ fun VideoControls(
                 ) {
                     Press(Glyphs.Back, R.string.back_label) { model.video.close() }
                     Text(entry.name.substringBeforeLast('.'), Modifier.weight(1f), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-                    Press(Glyphs.Captions, R.string.subtitles, 44, video.subtitleFile != null || video.textTrack >= 0) { onPanel(Panel.SUBTITLES) }
-                    Press(Glyphs.Volume, R.string.audio_track, 44) { onPanel(Panel.AUDIO) }
+                    Press(Glyphs.Captions, R.string.subtitles, 44, video.subtitleFile != null || video.textTrack >= 0, words = false) { onPanel(Panel.SUBTITLES) }
+                    Press(Glyphs.Volume, R.string.audio_track, 44, words = false) { onPanel(Panel.AUDIO) }
                     Press(Glyphs.More, R.string.info, 44) { onPanel(Panel.MORE) }
                 }
 
@@ -120,7 +120,7 @@ fun VideoControls(
                     var muted by remember { mutableStateOf(audio.isStreamMute(AudioManager.STREAM_MUSIC)) }
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.SpaceBetween) {
                         Tool(Glyphs.Lock, stringResource(R.string.tool_lock)) { onLock(true) }
-                        Tool(Glyphs.Pip, "PiP") { onPip() }
+                        if (video.miniWindow) Tool(Glyphs.Pip, "PiP") { onPip() }
                         Tool(Glyphs.Gauge, "${video.speed}x") { onPanel(Panel.SPEED) }
                         Tool(Glyphs.Resize, stringResource(R.string.display)) { onPanel(Panel.DISPLAY) }
                         Tool(Glyphs.Gear, stringResource(R.string.equalizer)) { onPanel(Panel.SOUND) }
@@ -130,7 +130,7 @@ fun VideoControls(
                             onTouch()
                         }
                         Tool(Glyphs.Rows, stringResource(R.string.queue)) { onPanel(Panel.QUEUE) }
-                        Tool(Glyphs.Down, stringResource(R.string.minimize)) { video.floating = true }
+                        if (video.miniWindow) Tool(Glyphs.Down, stringResource(R.string.minimize)) { video.floating = true }
                     }
                 }
             }
@@ -292,7 +292,7 @@ fun FloatingControls(video: VideoSession, modifier: Modifier) {
         androidx.compose.animation.AnimatedVisibility(shown, Modifier.matchParentSize()) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f))) {
                 Box(Modifier.align(Alignment.TopStart).padding(6.dp).then(round)) {
-                    Press(Glyphs.Resize, R.string.open_label, 36) { video.floating = false }
+                    Press(Glyphs.Expand, R.string.open_label, 36, words = false) { video.floating = false }
                 }
                 Box(Modifier.align(Alignment.TopEnd).padding(6.dp).then(round)) {
                     Press(Glyphs.Close, R.string.close, 36) { video.close() }

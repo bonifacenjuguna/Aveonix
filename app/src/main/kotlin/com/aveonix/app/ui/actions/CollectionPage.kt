@@ -37,7 +37,6 @@ import androidx.compose.ui.unit.dp
 import com.aveonix.app.AveonixViewModel
 import com.aveonix.app.R
 import com.aveonix.app.ui.openFile
-import com.aveonix.core.SizeBands
 import com.aveonix.app.data.shareFiles
 import com.aveonix.app.ui.icons.Glyphs
 import com.aveonix.app.ui.screens.Thumb
@@ -52,8 +51,6 @@ import com.aveonix.app.ui.theme.Motion
 import com.aveonix.core.FileEntry
 import com.aveonix.core.FileKind
 import java.io.File
-import java.text.DateFormat
-import java.util.Date
 
 /** Folder tabs, date sections, list or zoomable grid, and actions on a selection. */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
@@ -120,19 +117,8 @@ fun CollectionPage(model: AveonixViewModel) {
         val today = stringResource(R.string.today)
         val yesterday = stringResource(R.string.yesterday)
         val sections = remember(entries, order) {
-            if (order == SortOrder.LARGEST || order == SortOrder.SMALLEST) {
-                entries.groupBy { SizeBands.label(it.size) }.toList()
-            } else if (order != SortOrder.NEWEST && order != SortOrder.OLDEST) {
-                listOf("" to entries)
-            } else {
-                val format = DateFormat.getDateInstance(DateFormat.LONG)
-                entries.groupBy {
-                    when {
-                        DateUtils.isToday(it.modified) -> today
-                        DateUtils.isToday(it.modified + DateUtils.DAY_IN_MILLIS) -> yesterday
-                        else -> format.format(Date(it.modified))
-                    }
-                }.toList()
+            com.aveonix.core.Headings.runs(entries) {
+                com.aveonix.app.ui.sortHeading(order, it.name, it.extension, it.modified, it.size, today, yesterday)
             }
         }
         val visual = present.isNotEmpty() && present.all { it.kind == FileKind.IMAGE || it.kind == FileKind.VIDEO }
@@ -204,8 +190,8 @@ fun CollectionPage(model: AveonixViewModel) {
                             paths.forEach { model.toggle(it) }
                             model.startCarry(move)
                         }
-                        com.aveonix.app.ui.WordButton({ if (!shareFiles(context, model.selection.toList())) model.show(R.string.problem_failed) }, Glyphs.Share, stringResource(R.string.share))
-                        com.aveonix.app.ui.WordButton(model::askDelete, Glyphs.Trash, stringResource(R.string.action_delete))
+                        com.aveonix.app.ui.WordButton({ if (!shareFiles(context, model.selection.toList())) model.show(R.string.problem_failed) }, Glyphs.Share, stringResource(R.string.share), words = false)
+                        com.aveonix.app.ui.WordButton(model::askDelete, Glyphs.Trash, stringResource(R.string.action_delete), words = false)
                         Box {
                             com.aveonix.app.ui.WordButton({ more = true }, Glyphs.More, stringResource(R.string.info))
                             DropdownMenu(more, { more = false }) {
@@ -300,7 +286,7 @@ fun CollectionPage(model: AveonixViewModel) {
                 var sortedBy by remember { mutableStateOf(order) }
                 LaunchedEffect(order) { if (sortedBy != order) { sortedBy = order; grid.scrollToItem(0) } }
                 LazyVerticalGrid(
-                    GridCells.Fixed(if (tiles) columns else 1),
+                    com.aveonix.app.ui.Fit(if (tiles) columns else 1, if (tiles) (390 / columns).dp else 360.dp),
                     state = grid,
                     // Pinch to change how many tiles fit across.
                     modifier = Modifier.weight(1f).fastScroll(grid, if (model.player.current != null) 180.dp else 0.dp).pointerInput(Unit) {
@@ -324,14 +310,14 @@ fun CollectionPage(model: AveonixViewModel) {
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    sections.forEach { (heading, files) ->
-                        if (heading.isNotEmpty()) item(key = "h:$heading", span = { GridItemSpan(maxLineSpan) }) {
+                    sections.forEachIndexed { at, (heading, files) ->
+                        if (heading.isNotEmpty()) item(key = "h:$at:$heading", span = { GridItemSpan(maxLineSpan) }) {
                             Row(Modifier.animateItem().padding(start = 10.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(heading, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                                 com.aveonix.app.ui.WordButton({
                                     val missing = files.filter { it.path !in model.selection }
                                     (if (missing.isEmpty()) files else missing).forEach { model.toggle(it.path) }
-                                }, Glyphs.SelectAll, stringResource(R.string.action_select_all))
+                                }, Glyphs.SelectAll, stringResource(R.string.action_select_all), words = false)
                             }
                         }
                         items(files, key = { it.path }) { entry ->

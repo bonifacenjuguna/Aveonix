@@ -5,6 +5,7 @@ import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
 import android.media.audiofx.LoudnessEnhancer
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
@@ -38,8 +39,8 @@ class Sound(context: Context, session: Int) {
         private set
     var bass by mutableStateOf(prefs.getInt("bass", 0))
         private set
-    /** Gain above normal full volume, in millibels. */
-    var boost by mutableStateOf(prefs.getInt("boost_set", MOST_BOOST).coerceIn(0, MOST_BOOST))
+    /** Gain above normal full volume, in millibels. Each start is at none: 100% is the phone's own full. */
+    var boost by mutableIntStateOf(0)
         private set
 
     fun turn(value: Boolean) {
@@ -77,10 +78,8 @@ class Sound(context: Context, session: Int) {
         apply()
     }
 
-    /** [keep] remembers the choice; volume swipes pass false, so the next start is full again. */
-    fun boostTo(value: Int, keep: Boolean = true) {
+    fun boostTo(value: Int) {
         boost = value.coerceIn(0, MOST_BOOST)
-        if (keep) prefs.edit { putInt("boost_set", boost) }
         apply()
     }
 

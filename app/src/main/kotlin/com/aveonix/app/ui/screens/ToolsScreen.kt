@@ -148,7 +148,7 @@ internal fun Photos(close: () -> Unit, many: Boolean = true, pick: (List<File>) 
                 }
                 if (paths?.isEmpty() == true) Text("No photos found.", Modifier.padding(16.dp))
                 val grid = rememberLazyGridState()
-                LazyVerticalGrid(GridCells.Fixed(3), Modifier.weight(1f).fastScroll(grid), grid) {
+                LazyVerticalGrid(com.aveonix.app.ui.Fit(3, 140.dp), Modifier.weight(1f).fastScroll(grid), grid) {
                     items(paths.orEmpty().size) { i ->
                         val path = paths.orEmpty()[i]
                         Box(Modifier.aspectRatio(1f).padding(1.dp).background(MaterialTheme.colorScheme.surfaceVariant).clickable {

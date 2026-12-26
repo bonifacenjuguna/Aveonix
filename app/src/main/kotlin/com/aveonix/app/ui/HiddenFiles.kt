@@ -63,7 +63,7 @@ fun HiddenFiles(model: AveonixViewModel, close: () -> Unit) {
             }
             if (items.isNotEmpty()) {
                 val all = picked.size == items.size
-                com.aveonix.app.ui.IconAct({ picked = if (all) emptySet() else items.map { it.entry.box.path }.toSet() }, label = if (all) "Clear" else "Select all")
+                com.aveonix.app.ui.WordButton({ picked = if (all) emptySet() else items.map { it.entry.box.path }.toSet() }, if (all) com.aveonix.app.ui.icons.Glyphs.Close else com.aveonix.app.ui.icons.Glyphs.SelectAll, if (all) "Clear" else "Select all", words = false)
             }
         }
         when {

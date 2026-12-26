@@ -357,4 +357,5 @@
     <string name="alarm_tone">Alarm</string>
     <string name="set_as_done">Sound set</string>
     <string name="set_as_allow">Allow this, then choose Set as again</string>
+    <string name="mini_window">Mini window</string>
 </resources>

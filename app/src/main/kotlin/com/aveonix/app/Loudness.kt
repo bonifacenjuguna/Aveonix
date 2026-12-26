@@ -18,6 +18,6 @@ class Loudness(private val audio: AudioManager, private val sound: Sound) {
     fun set(percent: Float) {
         val wanted = percent.coerceIn(0f, most)
         audio.setStreamVolume(AudioManager.STREAM_MUSIC, (wanted.coerceAtMost(100f) / 100f * top).roundToInt(), 0)
-        if (sound.hasBoost) sound.boostTo(((wanted - 100f).coerceAtLeast(0f) * MOST_BOOST / 100f).roundToInt(), keep = false)
+        if (sound.hasBoost) sound.boostTo(((wanted - 100f).coerceAtLeast(0f) * MOST_BOOST / 100f).roundToInt())
     }
 }

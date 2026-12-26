@@ -22,7 +22,7 @@ class Preferences(private val context: Context) {
     }
 
     var showSizes: Boolean
-        get() = prefs.getBoolean("sizes", true)
+        get() = prefs.getBoolean("sizes", false)
         set(value) = prefs.edit { putBoolean("sizes", value) }
 
     var showHidden: Boolean

@@ -1,5 +1,6 @@
 package com.aveonix.app.ui.actions
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -79,7 +80,7 @@ fun DeleteSheet(model: AveonixViewModel) {
         ) {
             Surface(
                 // Swallows taps so that touching the card does not close it.
-                modifier = Modifier.navigationBarsPadding().padding(12.dp).fillMaxWidth()
+                modifier = Modifier.navigationBarsPadding().padding(12.dp).widthIn(max = 640.dp).fillMaxWidth()
                     .pointerInput(Unit) { detectTapGestures { } },
                 shape = RoundedCornerShape(28.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,

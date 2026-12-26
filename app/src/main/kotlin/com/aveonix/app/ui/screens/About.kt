@@ -58,10 +58,10 @@ internal fun About(close: () -> Unit) {
                 Column(Modifier.padding(horizontal = 24.dp)) {
                     Text("Privacy", style = MaterialTheme.typography.titleSmall, color = colors.onSurfaceVariant)
                     listOf(
-                        Triple(Glyphs.Portrait, "Stays on your phone", "Aveonix does its work on this device."),
-                        Triple(Glyphs.EyeOff, "No internet", "The app has no internet permission, so it does not send your files anywhere."),
-                        Triple(Glyphs.Close, "No tracking, no ads", "There are no analytics and no advertising."),
-                        Triple(Glyphs.Check, "Permissions kept in check", "The project build fails if a new permission is added without being approved."),
+                        Triple(Glyphs.Smartphone, "Stays on your phone", "Aveonix does its work on this device."),
+                        Triple(Glyphs.WifiOff, "No internet", "The app has no internet permission, so it does not send your files anywhere."),
+                        Triple(Glyphs.Ban, "No tracking, no ads", "There are no analytics and no advertising."),
+                        Triple(Glyphs.ShieldCheck, "Permissions kept in check", "The project build fails if a new permission is added without being approved."),
                     ).forEachIndexed { i, (icon, heading, body) ->
                         if (i > 0) HorizontalDivider(Modifier.padding(start = 56.dp), color = colors.outlineVariant)
                         Row(Modifier.padding(vertical = 14.dp)) {

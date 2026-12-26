@@ -77,7 +77,6 @@ import com.aveonix.app.AveonixViewModel
 import com.aveonix.app.Editing
 import com.aveonix.app.R
 import com.aveonix.app.ui.openFile
-import com.aveonix.core.SizeBands
 import com.aveonix.app.data.shareFiles
 import com.aveonix.app.ui.actions.CarryDock
 import com.aveonix.app.ui.actions.SelectionBar
@@ -297,7 +296,7 @@ private fun SelectionHeader(model: AveonixViewModel) {
             Text(pluralStringResource(R.plurals.selected_count, count, count), style = MaterialTheme.typography.titleLarge, maxLines = 1)
             Text(com.aveonix.app.ui.selectedSize(model.selection.toSet()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         }
-        com.aveonix.app.ui.WordButton(model::selectAll, Glyphs.SelectAll, stringResource(R.string.action_select_all))
+        com.aveonix.app.ui.WordButton(model::selectAll, Glyphs.SelectAll, stringResource(R.string.action_select_all), words = false)
         Box {
             com.aveonix.app.ui.WordButton({ more = true }, Glyphs.More, stringResource(R.string.menu_more))
             DropdownMenu(more, { more = false }) {
@@ -424,12 +423,13 @@ private fun FolderSheet(
                 } else {
                     val entries = model.shown(result.entries)
                     val list = model.scrollState(path)
-                    // Sorted by size, files sit under headings such as "1 – 10 MB".
-                    val bySize = model.sort == SortOrder.LARGEST || model.sort == SortOrder.SMALLEST
-                    val groups = if (bySize) {
-                        entries.groupBy { if (it.isFolder) "" else SizeBands.label(it.size) }.toList()
-                    } else {
-                        listOf("" to entries)
+                    // Each order has its break points: letters, types, days or sizes.
+                    val today = stringResource(R.string.today)
+                    val yesterday = stringResource(R.string.yesterday)
+                    val groups = remember(entries, model.sort) {
+                        com.aveonix.core.Headings.runs(entries) {
+                            com.aveonix.app.ui.sortHeading(model.sort, it.name, it.extension, it.modified, it.size, today, yesterday, it.isFolder)
+                        }
                     }
                     var seenTurn by rememberSaveable { mutableStateOf(model.sortTurn) }
                     LaunchedEffect(model.sortTurn) { if (seenTurn != model.sortTurn) { seenTurn = model.sortTurn; list.scrollToItem(0) } }
@@ -453,7 +453,7 @@ private fun FolderSheet(
                         }
                     }
                     LazyVerticalGrid(
-                        columns = GridCells.Fixed(if (model.grid) 3 else 1),
+                        columns = com.aveonix.app.ui.Fit(if (model.grid) 3 else 1, if (model.grid) 140.dp else 360.dp),
                         state = list,
                         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
                         modifier = Modifier.fillMaxSize().fastScroll(list),
@@ -471,8 +471,8 @@ private fun FolderSheet(
                                 )
                             }
                         }
-                        groups.forEach { (heading, group) ->
-                        if (heading.isNotEmpty()) item(key = "size:$heading", span = { GridItemSpan(maxLineSpan) }) {
+                        groups.forEachIndexed { at, (heading, group) ->
+                        if (heading.isNotEmpty()) item(key = "head:$at:$heading", span = { GridItemSpan(maxLineSpan) }) {
                             Text(heading, Modifier.padding(start = 8.dp, top = 12.dp, bottom = 4.dp), style = MaterialTheme.typography.titleMedium)
                         }
                         items(group, key = { it.path }) { entry ->

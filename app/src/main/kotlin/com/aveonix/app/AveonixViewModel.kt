@@ -361,8 +361,27 @@ class AveonixViewModel(
     var recents by mutableStateOf(emptyList<FileEntry>())
         private set
     /** The newest few of each category, for the Home previews. */
-    var latest by mutableStateOf(emptyMap<Category, List<FileEntry>>())
+    var latest by mutableStateOf(savedDeck())
         private set
+
+    /** Last time's pictures and videos, so the Home cards are there before the scan finishes. */
+    private fun savedDeck(): Map<Category, List<FileEntry>> = snapshot.getString("deck", "").orEmpty().lineSequence()
+        .mapNotNull { line ->
+            val part = line.split('\t', limit = 4)
+            if (part.size < 4) return@mapNotNull null
+            val category = Category.entries.firstOrNull { it.name == part[0] } ?: return@mapNotNull null
+            val file = File(part[3])
+            if (!file.isFile) return@mapNotNull null
+            category to FileEntry(file.name, file.path, false, part[2].toLongOrNull() ?: 0L, part[1].toLongOrNull() ?: 0L, null)
+        }
+        .groupBy({ it.first }, { it.second })
+
+    private fun saveDeck(all: Map<Category, List<FileEntry>>) {
+        val lines = all.filterKeys { it == Category.IMAGES || it == Category.VIDEOS }.flatMap { (category, list) ->
+            list.map { "${category.name}\t${it.modified}\t${it.size}\t${it.path}" }
+        }
+        snapshot.edit().putString("deck", lines.joinToString("\n")).apply()
+    }
 
     /** Every file, newest first, with the search field already open. */
     fun openSearch() {
@@ -415,6 +434,7 @@ class AveonixViewModel(
     private suspend fun publish(built: Map<Category, List<File>>) {
         val newest = withContext(Dispatchers.IO) { built.mapValues { it.value.take(12).map(::entry) } }
         latest = newest
+        saveDeck(newest)
         recents = newest.values.flatten().distinctBy { it.path }.sortedByDescending { it.modified }.take(12)
         index = built
         counts = built.mapValues { it.value.size }

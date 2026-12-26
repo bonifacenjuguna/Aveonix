@@ -188,8 +188,8 @@ fun TextEditor(model: AveonixViewModel, session: TextSession, close: () -> Unit)
             }
             Row(Modifier.padding(start = 12.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(replacement, { replacement = it }, Modifier.weight(1f), placeholder = { Text("Replace with") }, singleLine = true)
-                BarIcon(Glyphs.Check, "Replace this match") { replace(false) }
-                BarIcon(Glyphs.SelectAll, "Replace all") { replace(true) }
+                BarIcon(Glyphs.Check, "Replace this match", words = true) { replace(false) }
+                BarIcon(Glyphs.SelectAll, "Replace all", words = true) { replace(true) }
             }
         }
         val style = TextStyle(MaterialTheme.colorScheme.onSurface, size.sp, fontFamily = FontFamily.Monospace)

@@ -103,7 +103,7 @@ internal fun Studio(kind: String, title: String, shortcuts: List<Pair<String, St
     }
     Dialog(close, DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
-            LazyVerticalGrid(GridCells.Fixed(if (kind == "photo") 3 else 1), Modifier.safeDrawingPadding()) {
+            LazyVerticalGrid(com.aveonix.app.ui.Fit(if (kind == "photo") 3 else 1, if (kind == "photo") 140.dp else 360.dp), Modifier.safeDrawingPadding()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Column {
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

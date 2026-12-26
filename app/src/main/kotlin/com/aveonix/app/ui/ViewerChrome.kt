@@ -64,15 +64,15 @@ internal fun WebView.onStillTap(action: () -> Unit) {
     }
 }
 
-/** Signs everyone knows stay bare; every other icon carries a short word. */
+/** Signs everyone knows stay bare, as does every top bar ([words] false); other icons carry a short word. */
 @Composable
 internal fun WordButton(
     click: () -> Unit, icon: ImageVector, label: String, modifier: Modifier = Modifier,
-    enabled: Boolean = true, tint: Color = Color.Unspecified, on: Boolean = false,
+    enabled: Boolean = true, tint: Color = Color.Unspecified, on: Boolean = false, words: Boolean = true,
 ) {
     val colour = (if (tint == Color.Unspecified) androidx.compose.material3.LocalContentColor.current else tint)
         .let { if (enabled) it else it.copy(alpha = 0.38f) }
-    val bare = icon in listOf(Glyphs.Back, Glyphs.Close, Glyphs.Menu, Glyphs.More, Glyphs.Search, Glyphs.Undo, Glyphs.Redo,
+    val bare = !words || icon in listOf(Glyphs.Back, Glyphs.Close, Glyphs.Menu, Glyphs.More, Glyphs.Search, Glyphs.Undo, Glyphs.Redo,
         Glyphs.Play, Glyphs.Pause, Glyphs.Next, Glyphs.Previous)
     val word = when {
         label.startsWith("Page colour") -> "Colour"
@@ -98,8 +98,8 @@ internal fun WordButton(
 
 /** A button for the slim top bar. */
 @Composable
-internal fun BarIcon(icon: ImageVector, label: String, tint: Color = Color.Unspecified, click: () -> Unit) =
-    WordButton(click, icon, label, tint = tint)
+internal fun BarIcon(icon: ImageVector, label: String, tint: Color = Color.Unspecified, words: Boolean = false, click: () -> Unit) =
+    WordButton(click, icon, label, tint = tint, words = words)
 
 @Composable
 internal fun MenuRow(label: String, icon: ImageVector, act: () -> Unit) =

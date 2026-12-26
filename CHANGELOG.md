@@ -62,6 +62,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow 
 - Editor history can be cleared one item at a time or all at once.
 - Not yet compiled or tested on a phone.
 
+## [1.49.0]
+
+- Home cards for recent pictures and videos show as soon as the app opens.
+- Videos keep their place when moving between full screen, the in-app window and Picture-in-Picture.
+- "Mini window" switch in the video menu; off hides PiP and the in-app window.
+- In-app window: outward arrows without a word.
+- Top bars show icons without words.
+- Headings for name and type sorting, and for dates while browsing.
+- Folder sizes off by default.
+- Extra volume starts at 100% and can be raised to 200%.
+- Better icons on the privacy page.
+
 ## [1.48.0]
 
 - Import audio tracks and subtitles from inside Aveonix; more subtitle formats, position and background.

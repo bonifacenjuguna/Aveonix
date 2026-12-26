@@ -114,6 +114,13 @@ class VideoSession(private val context: Context, private val player: Player) {
     var panY by mutableFloatStateOf(0f)
     var turn by mutableIntStateOf(0)
 
+    /** Off hides Picture-in-Picture and the in-app window, for every video. */
+    var miniWindow by mutableStateOf(store.prefs.getBoolean("mini_window", true))
+        private set
+    fun chooseMiniWindow(on: Boolean) {
+        miniWindow = on
+        store.prefs.edit { putBoolean("mini_window", on) }
+    }
     var floating by mutableStateOf(false)
     var floatScale by mutableFloatStateOf(0.66f)
     var floatX by mutableFloatStateOf(1f)
@@ -597,10 +604,18 @@ class VideoSession(private val context: Context, private val player: Player) {
     }
 
     fun attach(new: Surface?) {
+        // Changing surface makes Android jump back to the last key frame, often many seconds.
+        // So note the exact place first and return to it afterwards.
+        val m = media
+        val at = when {
+            m == null || !ready -> -1
+            seekingTo >= 0 -> position
+            else -> runCatching { m.currentPosition }.getOrDefault(position)
+        }
         surface = new
-        runCatching { media?.setSurface(new) }
-        // A paused video needs a nudge to draw on a new surface.
-        if (new != null && ready && !playing) seek(position)
+        runCatching { m?.setSurface(new) }
+        // The seek also makes a paused video draw on its new surface.
+        if (at >= 0 && (!ended || new != null)) seek(at)
     }
 
     private fun remember() {

@@ -230,6 +230,7 @@ private fun More(model: AveonixViewModel, texture: TextureView?, close: () -> Un
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val path = video.current?.path ?: return
+    Toggle(R.string.mini_window, video.miniWindow, Glyphs.Pip, video::chooseMiniWindow)
     Toggle(R.string.auto_next, video.autoNext, Glyphs.Next, video::chooseAutoNext)
     Toggle(R.string.repeat_video, video.repeatOne, Glyphs.Repeat) { video.chooseRepeat(it) }
     Choice(

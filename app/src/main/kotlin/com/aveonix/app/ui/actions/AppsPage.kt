@@ -12,7 +12,6 @@ import com.aveonix.app.ui.SortButton
 import com.aveonix.app.ui.sortLabel
 import com.aveonix.core.Arrange
 import com.aveonix.core.SortOrder
-import com.aveonix.core.SizeBands
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Color
 import androidx.core.content.ContextCompat
@@ -243,12 +242,12 @@ fun AppsPage(model: AveonixViewModel) {
                         Item("Refresh", close) { resumed++ }
                     }
                 } else {
-                    com.aveonix.app.ui.WordButton({ share(chosen) }, Glyphs.Share, "Share")
+                    com.aveonix.app.ui.WordButton({ share(chosen) }, Glyphs.Share, "Share", words = false)
                     com.aveonix.app.ui.WordButton({
                         if (apk) model.askDelete(picked) else queue = chosen.filter { !it.system }.map { it.id }
                         if (!apk) picked = emptySet()
-                    }, Glyphs.Trash, if (apk) "Delete" else "Uninstall")
-                    com.aveonix.app.ui.WordButton({ picked = visible.map { it.id }.toSet() }, Glyphs.SelectAll, "Select all")
+                    }, Glyphs.Trash, if (apk) "Delete" else "Uninstall", words = false)
+                    com.aveonix.app.ui.WordButton({ picked = visible.map { it.id }.toSet() }, Glyphs.SelectAll, "Select all", words = false)
                 }
             }
             query?.let { text ->
@@ -293,10 +292,16 @@ fun AppsPage(model: AveonixViewModel) {
                         )
                     }
                     val sorting = if (page == 1) SortOrder.entries.getOrNull(apkSort) else appSorts.getOrNull(appSort)
-                    val sized = (sorting == SortOrder.LARGEST || sorting == SortOrder.SMALLEST) && (page == 1 || model.usageAllowed)
-                    val groups = if (sized) rows.groupBy { SizeBands.label(it.bytes) }.toList() else listOf("" to rows)
-                    groups.forEach { (heading, group) ->
-                    if (heading.isNotEmpty()) item(key = "size:$heading") {
+                    // Sizes mean nothing until usage access is allowed.
+                    val unknown = (sorting == SortOrder.LARGEST || sorting == SortOrder.SMALLEST) && page == 0 && !model.usageAllowed
+                    val groups = com.aveonix.core.Headings.runs(rows) { row ->
+                        if (unknown) "" else com.aveonix.app.ui.sortHeading(
+                            sorting ?: SortOrder.NEWEST, row.name, row.name.substringAfterLast('.', ""),
+                            if (sorting == null) row.installed else row.updated, row.bytes, "Today", "Yesterday",
+                        )
+                    }
+                    groups.forEachIndexed { at, (heading, group) ->
+                    if (heading.isNotEmpty()) item(key = "head:$at:$heading") {
                         Text(heading, Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp), style = MaterialTheme.typography.titleMedium)
                     }
                     items(group, key = { it.id }) { row ->

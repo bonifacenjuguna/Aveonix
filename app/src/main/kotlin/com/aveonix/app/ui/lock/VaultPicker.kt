@@ -54,7 +54,7 @@ internal fun VaultPicker(model: AveonixViewModel, kind: FileKind?, close: () -> 
 
     Column(Modifier.fillMaxSize()) {
         VaultBar("Add files", ::up, folder) {
-            com.aveonix.app.ui.WordButton({ picked = picked + entries.orEmpty().filter(::selectable).map { it.path } }, Glyphs.SelectAll, "Select all")
+            com.aveonix.app.ui.WordButton({ picked = picked + entries.orEmpty().filter(::selectable).map { it.path } }, Glyphs.SelectAll, "Select all", words = false)
             com.aveonix.app.ui.WordButton(close, Glyphs.Close, "Close")
         }
         if (roots.size > 1) Row(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {

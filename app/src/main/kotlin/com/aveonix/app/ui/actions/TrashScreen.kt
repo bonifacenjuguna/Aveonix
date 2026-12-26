@@ -125,10 +125,10 @@ fun TrashScreen(model: AveonixViewModel) {
                             if (selecting) pluralStringResource(R.plurals.trash_items, picked.size, picked.size) else stringResource(R.string.drawer_trash),
                             Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.headlineSmall,
                         )
-                        if (selecting) com.aveonix.app.ui.IconAct({ toggle(entries) }, label = stringResource(R.string.trash_select_all))
+                        if (selecting) com.aveonix.app.ui.WordButton({ toggle(entries) }, Glyphs.SelectAll, stringResource(R.string.trash_select_all), words = false)
                         else {
-                            if (entries.isNotEmpty()) com.aveonix.app.ui.IconAct({ selecting = true }, label = stringResource(R.string.trash_select))
-                            com.aveonix.app.ui.WordButton({ sheet = TrashSheet.Settings }, Glyphs.Gear, stringResource(R.string.trash_settings))
+                            if (entries.isNotEmpty()) com.aveonix.app.ui.WordButton({ selecting = true }, Glyphs.Check, stringResource(R.string.trash_select), words = false)
+                            com.aveonix.app.ui.WordButton({ sheet = TrashSheet.Settings }, Glyphs.Gear, stringResource(R.string.trash_settings), words = false)
                         }
                     }
                     // The rule in force, tappable to change it.

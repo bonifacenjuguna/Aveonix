@@ -108,7 +108,7 @@ fun sortLabel(order: SortOrder) = when (order) {
 fun SortButton(labels: List<String>, chosen: Int, pick: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        com.aveonix.app.ui.WordButton({ open = true }, Glyphs.Sort, "Sort by")
+        com.aveonix.app.ui.WordButton({ open = true }, Glyphs.Sort, "Sort by", words = false)
         DropdownMenu(open, { open = false }) {
             Text(
                 "SORT BY", Modifier.padding(horizontal = 16.dp, vertical = 8.dp),

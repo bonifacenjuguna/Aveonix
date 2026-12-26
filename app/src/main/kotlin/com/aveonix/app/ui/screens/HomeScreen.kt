@@ -2,6 +2,8 @@
 
 package com.aveonix.app.ui.screens
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
@@ -83,6 +85,7 @@ fun HomeScreen(model: AveonixViewModel, onMenu: () -> Unit) {
                 Icon(Glyphs.Search, null, tint = colors.primary)
             }
         }
+        val top: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
         if (model.hasAccess == false) AccessBeacon(com.aveonix.app.ui.rememberAccessRequest(model), Modifier.height(232.dp))
         else Row(Modifier.fillMaxWidth().height(272.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             StorageRing(model)
@@ -92,6 +95,8 @@ fun HomeScreen(model: AveonixViewModel, onMenu: () -> Unit) {
             }
         }
         Preview(model)
+        }
+        val tiles: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp)) {
             val first = listOf(FileKind.IMAGE, FileKind.AUDIO, FileKind.DOCUMENT, FileKind.VIDEO).map { kind ->
                 Category.entries.first { it.kind == kind && it != Category.DOWNLOADS }
@@ -119,7 +124,18 @@ fun HomeScreen(model: AveonixViewModel, onMenu: () -> Unit) {
             }
             DeviceCards(model)
         }
-        Spacer(Modifier.weight(1f))
+        }
+        val screen = androidx.compose.ui.platform.LocalConfiguration.current
+        if (screen.screenWidthDp >= 600 || screen.screenWidthDp > screen.screenHeightDp) {
+            Row(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), content = top)
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), content = tiles)
+            }
+        } else {
+            top()
+            tiles()
+            Spacer(Modifier.weight(1f))
+        }
         Dock(wrap = true, modifier = Modifier.align(Alignment.CenterHorizontally), items = listOf(
             DockItem(Glyphs.Browse, R.string.tab_browse) { model.select(Tab.BROWSE) },
             DockItem(Glyphs.Star, R.string.starred, click = model::openFavorites),
@@ -221,12 +237,35 @@ private fun StorageRing(model: AveonixViewModel) {
     }
 }
 
+@Composable
+private fun EmptyDeck(modifier: Modifier) {
+    Box(modifier) {
+        for (back in 2 downTo 0) Box(
+            Modifier.fillMaxSize().padding(start = 4.dp, end = 30.dp, top = 12.dp, bottom = 14.dp)
+                .graphicsLayer {
+                    translationX = back * 13.dp.toPx()
+                    rotationZ = back * 5f
+                    scaleX = 1f - 0.05f * back
+                    scaleY = scaleX
+                    alpha = 1f - 0.18f * back
+                }
+                .clip(RoundedCornerShape(24.dp))
+                .background(Color(0xFF17181C)),
+            Alignment.Center,
+        ) { Icon(Glyphs.Image, null, Modifier.size(40.dp), tint = Color.White.copy(alpha = 0.4f)) }
+    }
+}
+
 /** Recent pictures and videos as a deck. One number, how far through it we are, drives every card. */
 @Composable
 private fun RecentDeck(model: AveonixViewModel, modifier: Modifier) {
     val media = model.latest.entries.filter { it.key.kind == FileKind.IMAGE || it.key.kind == FileKind.VIDEO }
         .flatMap { it.value }.distinctBy { it.path }.sortedByDescending { it.modified }.take(14)
-    if (media.isEmpty()) return
+    if (media.isEmpty()) {
+        // Very first scan: empty picture cards hold the place.
+        if (model.counts.isEmpty() && model.hasAccess != false) EmptyDeck(modifier)
+        return
+    }
     val turn = remember { Animatable(0f) }
     val top by remember { derivedStateOf { floor(turn.value).toInt() } }
     var side by remember { mutableFloatStateOf(1f) } // which way the leaving card goes
