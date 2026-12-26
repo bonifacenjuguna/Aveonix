@@ -3,7 +3,6 @@ package com.aveonix.app
 import android.content.ClipData
 import android.content.Intent
 import android.os.Bundle
-import android.os.Environment
 import android.webkit.MimeTypeMap
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -17,7 +16,7 @@ class PickActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Never a way around the app lock.
-        if (!Environment.isExternalStorageManager() || AppLock(this).enabled) {
+        if (!com.aveonix.app.data.StorageAccess.isGranted(this) || AppLock(this).enabled) {
             Toast.makeText(this, R.string.pick_blocked, Toast.LENGTH_LONG).show()
             return finish()
         }

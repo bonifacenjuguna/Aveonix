@@ -17,7 +17,7 @@ class TextEditTest {
     }
 
     @Test fun safeWriteReplaces() {
-        val file = File.createTempFile("t", ".txt").apply { writeText("old") }
+        val file = File.createTempFile("text", ".txt").apply { writeText("old") }
         TextEdit.safeWrite(file, "new")
         assertEquals("new", file.readText())
         file.delete()
