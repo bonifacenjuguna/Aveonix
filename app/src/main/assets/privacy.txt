@@ -1,0 +1,29 @@
+Effective 26 December 2026
+
+Aveonix is a file manager. It works on your phone and has no internet permission. We do not collect, receive, sell or share your data.
+
+## What Aveonix reads, and why
+Files and folders: to show, open, search, copy, move, rename, delete and edit them, and to find duplicates and unused files.
+List of installed apps: to show your apps and app files, and to share, install or uninstall them when you ask.
+App sizes (only if you allow usage access): to show how much space each app uses.
+
+## What Aveonix saves on your phone
+Your settings, favorites, playlists, search history, watch and listening history, editor drafts, a file index and temporary previews.
+Vault files, encrypted, in the app’s private storage.
+Deleted files may be kept in a trash folder on your storage until they are removed.
+
+## What leaves your phone
+Aveonix sends nothing. A file leaves the app only when you share it or open it with another app. That app’s own privacy policy then applies.
+Android backup is turned off for Aveonix.
+
+## What Aveonix does not use
+No internet, camera, microphone, location or contacts. No ads, analytics or tracking.
+Fingerprint or face unlock is handled by Android. Aveonix never receives your fingerprint or face.
+
+## Your choices
+Turn access on or off at any time in About, under Your access.
+Clear the app’s data or uninstall Aveonix to remove what it saved. This also deletes the vault, so move your files out first. Files already on your storage, including the trash folder, stay.
+
+## Changes and contact
+If this policy changes, the date above changes. If Aveonix ever starts collecting data, this policy will say so first.
+Questions: use the developer contact email on the Aveonix page in Google Play.

@@ -1,5 +1,6 @@
 package com.aveonix.app.ui.screens
 
+import androidx.compose.runtime.mutableStateOf
 import com.aveonix.app.data.AppStats
 import com.aveonix.app.data.StorageAccess
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -54,7 +55,6 @@ internal fun About(close: () -> Unit) {
                     Text("Version $version", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                     Text("Your files stay yours.", Modifier.padding(top = 4.dp, bottom = 28.dp), style = MaterialTheme.typography.bodyLarge)
                 }
-                AccessSwitches()
                 Column(Modifier.padding(horizontal = 24.dp)) {
                     Text("Privacy", style = MaterialTheme.typography.titleSmall, color = colors.onSurfaceVariant)
                     listOf(
@@ -75,6 +75,9 @@ internal fun About(close: () -> Unit) {
                         }
                     }
                 }
+                PolicyLink()
+                // After Privacy, so it is read before anything is allowed or revoked.
+                AccessSwitches()
             }
         }
     }
@@ -100,7 +103,7 @@ private fun AccessSwitches() {
         runCatching { context.startActivity(Intent(action, Uri.fromParts("package", context.packageName, null))) }
     }
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
+    Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 24.dp)) {
         Text("Your access", style = MaterialTheme.typography.titleSmall, color = colors.onSurfaceVariant)
         listOf(
             Triple("Files", files) {
@@ -126,5 +129,32 @@ private fun AccessSwitches() {
             }
         }
         Text("These open Android’s settings. Android may restart Aveonix after a change.", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+    }
+}
+
+/** Opens the full policy, kept inside the app because Aveonix has no internet. */
+@Composable
+private fun PolicyLink() {
+    val context = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    Text(
+        "Read the privacy policy",
+        Modifier.fillMaxWidth().clickable { open = true }.padding(horizontal = 24.dp, vertical = 14.dp),
+        style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
+    )
+    if (open) Dialog({ open = false }, DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize()) {
+            val lines = remember { context.assets.open("privacy.txt").bufferedReader().use { it.readLines() } }
+            Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState())) {
+                IconButton({ open = false }) { Icon(Glyphs.Back, "Back") }
+                Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 32.dp)) {
+                    Text("Privacy policy", Modifier.padding(bottom = 6.dp), style = MaterialTheme.typography.headlineSmall)
+                    lines.forEach {
+                        if (it.startsWith("## ")) Text(it.drop(3), Modifier.padding(top = 14.dp, bottom = 4.dp), style = MaterialTheme.typography.titleSmall)
+                        else if (it.isNotEmpty()) Text(it, Modifier.padding(bottom = 6.dp), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
     }
 }

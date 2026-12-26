@@ -4,7 +4,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow 
 
 ## [Unreleased]
 
-- "Not now" on first launch; a floating prompt on Home asks for file access later.
+- Privacy policy readable in About; Google Play text in docs/play.md.
+- "Not now" on first launch; a plain prompt on Home asks for file access later.
 - About shows what is allowed, with a way to revoke it in Android settings.
 - Apps tile no longer says "Set up inside"; its request is a flat line at the top.
 - The original logo is back.
