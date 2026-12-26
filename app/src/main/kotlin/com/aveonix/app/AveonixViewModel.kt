@@ -152,7 +152,11 @@ class AveonixViewModel(
     fun refresh() {
         val granted = StorageAccess.isGranted(getApplication())
         hasAccess = granted
-        if (!granted) return
+        if (!granted) {
+            if (tab == Tab.BROWSE || tab == Tab.STORAGE) select(Tab.HOME)
+            return
+        }
+        askingAccess = false
         revision++
         measureApps()
         viewModelScope.launch {
@@ -203,6 +207,24 @@ class AveonixViewModel(
             choices.edit().putInt("sort_order", value.ordinal).apply()
         }
     var only by mutableStateOf<FileKind?>(null)
+    /** "Not now" was chosen, so the app opens without file access from then on. */
+    var skippedAccess by mutableStateOf(choices.getBoolean("access_later", false))
+        private set
+    /** The access page is up because something that needs files was tapped. */
+    var askingAccess by mutableStateOf(false)
+
+    fun accessLater() {
+        askingAccess = false
+        skippedAccess = true
+        choices.edit().putBoolean("access_later", true).apply()
+    }
+
+    /** True, and asks, when files are still out of reach. */
+    fun needsAccess(): Boolean {
+        if (hasAccess != false) return false
+        askingAccess = true
+        return true
+    }
     private var gridState by mutableStateOf(choices.getBoolean("grid", false))
     var grid: Boolean
         get() = gridState
@@ -279,6 +301,8 @@ class AveonixViewModel(
     }
     /** A file another app asked us to open. */
     var incoming by mutableStateOf<android.net.Uri?>(null)
+    /** Files another app shared to us. */
+    var shared by mutableStateOf(emptyList<android.net.Uri>())
     /** A title and the files under it: favorites or recent. */
     var collection by mutableStateOf<Pair<Int, List<FileEntry>>?>(null)
 
@@ -298,6 +322,7 @@ class AveonixViewModel(
     }
 
     fun openFavorites() {
+        if (needsAccess()) return
         viewModelScope.launch {
             val list = withContext(Dispatchers.IO) { favorites.map(::File).filter { it.exists() }.map(::entry) }
             pageLoading = false
@@ -320,6 +345,7 @@ class AveonixViewModel(
 
     /** Every file, newest first, with the search field already open. */
     fun openSearch() {
+        if (needsAccess()) return
         opening?.cancel()
         collection = R.string.find to emptyList()
         pageLoading = true
@@ -397,6 +423,8 @@ class AveonixViewModel(
     }
 
     fun openCategory(category: Category) {
+        // The Apps page works without file access.
+        if (category != Category.APPS && needsAccess()) return
         opening?.cancel()
         collection = category.title to emptyList()
         pageLoading = true
@@ -507,6 +535,7 @@ class AveonixViewModel(
     }
 
     fun openTrash() {
+        if (needsAccess()) return
         viewModelScope.launch {
             val days = trashDays
             trash = withContext(Dispatchers.IO) {
@@ -888,6 +917,7 @@ class AveonixViewModel(
     }
 
     fun select(newTab: Tab) {
+        if ((newTab == Tab.BROWSE || newTab == Tab.STORAGE) && needsAccess()) return
         leaveModes()
         storagePage = null
         tab = newTab

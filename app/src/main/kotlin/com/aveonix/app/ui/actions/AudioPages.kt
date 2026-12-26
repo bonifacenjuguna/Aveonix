@@ -2,6 +2,7 @@
 
 package com.aveonix.app.ui.actions
 
+import com.aveonix.app.ui.SeekBar
 import com.aveonix.app.ui.fastScroll
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.aveonix.app.ui.Pick
@@ -109,11 +110,10 @@ private fun Playlists(model: AveonixViewModel, adding: Boolean, pick: (String) -
         items(names, key = { it }) { list ->
             val paths = library.playlists[list].orEmpty()
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(colors.surfaceContainerLow)
-                    .clickable { pick(list) }.padding(10.dp),
+                Modifier.fillMaxWidth().clip(CircleShape).clickable { pick(list) }.padding(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Art(paths.firstOrNull(), Modifier.size(60.dp).clip(RoundedCornerShape(16.dp)))
+                Art(paths.firstOrNull(), Modifier.size(56.dp).clip(CircleShape))
                 Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                     Text(list, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(pluralStringResource(R.plurals.song_count, paths.size, paths.size), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
@@ -159,8 +159,7 @@ private fun Songs(model: AveonixViewModel, paths: List<String>, list: String?) {
 
     // The header card: cover, how much is here, and the two ways to play it.
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(26.dp)).background(colors.surfaceContainerLow).padding(14.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Art(songs.firstOrNull()?.path, Modifier.size(72.dp).clip(RoundedCornerShape(18.dp)))
@@ -253,13 +252,17 @@ private fun Songs(model: AveonixViewModel, paths: List<String>, list: String?) {
 }
 
 @Composable
-fun SoundControls(model: AveonixViewModel, withSpeed: Boolean = true) {
+fun SoundControls(model: AveonixViewModel, withSpeed: Boolean = true, padding: PaddingValues = room) {
     val player = model.player
     val sound = player.sound
-    LazyColumn(contentPadding = room) {
+    LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        // First, and never greyed: the booster works with the equaliser off.
+        if (sound.hasBoost) item {
+            Level(stringResource(R.string.extra_volume), "+${sound.boost / 100} dB", sound.boost.toFloat(), 0f..com.aveonix.app.MOST_BOOST.toFloat()) { sound.boostTo(it.roundToInt()) }
+            Text(stringResource(R.string.loud_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         if (withSpeed) item {
-            Text("${stringResource(R.string.speed)}  ${player.speed}x", style = MaterialTheme.typography.titleMedium)
-            Slider(player.speed, { player.changeSpeed((it * 20).roundToInt() / 20f) }, valueRange = 0.5f..2f)
+            Level(stringResource(R.string.speed), "${player.speed}x", player.speed, 0.5f..2f) { player.changeSpeed((it * 20).roundToInt() / 20f) }
         }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -269,25 +272,34 @@ fun SoundControls(model: AveonixViewModel, withSpeed: Boolean = true) {
             if (!sound.hasEqualizer) Text(stringResource(R.string.no_equalizer))
             // Opens already scrolled to the one in use.
             val row = rememberLazyListState(sound.chosen.coerceAtLeast(0))
-            LazyRow(state = row, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyRow(state = row, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 itemsIndexed(sound.presets) { i, preset -> Pick(sound.chosen == i, preset) { sound.preset(i) } }
                 if (sound.chosen < 0) item { Pick(true, "Custom") {} }
             }
         }
         itemsIndexed(sound.levels) { i, level ->
             val hz = sound.frequencies[i]
-            Text(if (hz >= 1000) "${hz / 1000f} kHz" else "$hz Hz", style = MaterialTheme.typography.labelMedium)
-            Slider(level.toFloat(), { sound.band(i, it.roundToInt()) }, enabled = sound.on, valueRange = sound.lowest.toFloat()..sound.highest.toFloat())
+            Level(
+                if (hz >= 1000) "${hz / 1000f} kHz" else "$hz Hz", "${if (level > 0) "+" else ""}${level / 100} dB",
+                level.toFloat(), sound.lowest.toFloat()..sound.highest.toFloat(), sound.on,
+            ) { sound.band(i, it.roundToInt()) }
         }
         if (sound.hasBass) item {
-            Text(stringResource(R.string.bass), style = MaterialTheme.typography.titleMedium)
-            Slider(sound.bass.toFloat(), { sound.bassTo(it.roundToInt()) }, enabled = sound.on, valueRange = 0f..1000f)
+            Level(stringResource(R.string.bass), "${sound.bass / 10}%", sound.bass.toFloat(), 0f..1000f, sound.on) { sound.bassTo(it.roundToInt()) }
         }
-        if (sound.hasBoost) item {
-            Text("${stringResource(R.string.extra_volume)}  +${sound.boost / 100} dB", style = MaterialTheme.typography.titleMedium)
-            Slider(sound.boost.toFloat(), { sound.boostTo(it.roundToInt()) }, valueRange = 0f..1500f)
-            Text(stringResource(R.string.loud_warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+    }
+}
+
+/** One band on one line: name, bar, reading. */
+@Composable
+private fun Level(
+    name: String, reading: String, value: Float, range: ClosedFloatingPointRange<Float>,
+    enabled: Boolean = true, change: (Float) -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        Text(name, Modifier.width(92.dp), maxLines = 2, style = MaterialTheme.typography.bodyLarge)
+        SeekBar(value, change, Modifier.weight(1f), range, enabled = enabled)
+        Text(reading, Modifier.width(60.dp), maxLines = 1, textAlign = TextAlign.End, style = MaterialTheme.typography.bodyMedium)
     }
 }
 

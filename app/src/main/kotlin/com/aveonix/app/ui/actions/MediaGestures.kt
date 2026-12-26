@@ -1,5 +1,10 @@
 package com.aveonix.app.ui.actions
 
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.graphics.Shadow
+import kotlin.math.roundToInt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -54,12 +59,23 @@ fun Modifier.mediaGestures(
 
 val VolumeBlue = Color(0xFF0A6CFF)
 val BrightnessYellow = Color(0xFFFFC629)
+private val BoostGreen = Color(0xFF22C55E)
 
-/** The tall level pill that shows while swiping. */
+/** The tall level pill that shows while swiping, with the percentage above it. */
 @Composable
-fun LevelBar(level: Float, color: Color, icon: ImageVector, modifier: Modifier) {
-    Box(modifier.size(56.dp, 180.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), Alignment.BottomCenter) {
-        Box(Modifier.fillMaxWidth().fillMaxHeight(level).background(color))
-        Icon(icon, null, Modifier.padding(bottom = 14.dp).size(28.dp), tint = if (level > 0.2f) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+fun LevelBar(level: Float, color: Color, icon: ImageVector, modifier: Modifier, percent: Int = (level * 100).roundToInt()) {
+    // A fixed width, so the pill stays put while the reading grows from 9% to 200%.
+    Column(modifier.width(88.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            "$percent%", color = Color.White, maxLines = 1, softWrap = false,
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic, fontFeatureSettings = "tnum",
+                shadow = Shadow(if (percent > 100) BoostGreen else Color.Black, blurRadius = 16f),
+            ),
+        )
+        Box(Modifier.size(46.dp, 170.dp).clip(RoundedCornerShape(23.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), Alignment.BottomCenter) {
+            Box(Modifier.fillMaxWidth().fillMaxHeight(level.coerceIn(0f, 1f)).background(if (percent > 100) BoostGreen else color))
+            Icon(icon, null, Modifier.padding(bottom = 14.dp).size(24.dp), tint = if (level > 0.2f) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+        }
     }
 }

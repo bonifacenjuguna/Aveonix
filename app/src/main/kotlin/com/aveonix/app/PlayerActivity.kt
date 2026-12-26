@@ -27,6 +27,13 @@ class PlayerActivity : ComponentActivity() {
             private set
         /** Moves the main screen behind the home screen, so Picture-in-Picture never sits over our own app. */
         var sendAppBack: (() -> Unit)? = null
+        /** Brings the main window forward when asked from the full screen player. */
+        fun sendAppFront(context: android.content.Context) {
+            if (showing) context.startActivity(
+                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION),
+            )
+        }
+
         /** Android reports the mode late, after the main screen may already have woken. */
         fun enteredPictureInPicture() {
             pip = true

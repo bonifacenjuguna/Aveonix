@@ -53,3 +53,7 @@ Apache License 2.0. Used to unlock and password protect PDF files.
 ## commonmark-java 0.21.0
 
 BSD 2-Clause License. Renders Markdown.
+
+## AndroidX Media3 1.8.0
+
+Apache License 2.0. Video editor preview and export.

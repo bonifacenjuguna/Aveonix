@@ -209,14 +209,14 @@ private fun Transport(position: Int, length: Int, playing: Boolean, toggle: () -
     var dragged by remember { mutableStateOf<Float?>(null) }
     fun clock(ms: Int) = "${ms / 60000}:${(ms / 1000 % 60).toString().padStart(2, '0')}"
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Slider(
+        com.aveonix.app.ui.SeekBar(
             dragged ?: position.toFloat(), { dragged = it },
             onValueChangeFinished = { dragged?.let { seek(it.toInt()) }; dragged = null },
             valueRange = 0f..length.coerceAtLeast(1).toFloat(),
         )
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Text(clock(position), style = MaterialTheme.typography.bodySmall)
-            FilledIconButton(toggle, Modifier.size(64.dp)) { Icon(if (playing) Glyphs.Pause else Glyphs.Play, if (playing) "Pause" else "Play") }
+            FilledIconButton(toggle, Modifier.size(50.dp)) { Icon(if (playing) Glyphs.Pause else Glyphs.Play, if (playing) "Pause" else "Play") }
             Text(clock(length), style = MaterialTheme.typography.bodySmall)
         }
     }

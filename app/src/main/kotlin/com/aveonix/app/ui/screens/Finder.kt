@@ -1,5 +1,9 @@
 package com.aveonix.app.ui.screens
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import com.aveonix.app.ui.autoFocus
 import java.util.UUID
 import com.aveonix.app.VideoStore
 import androidx.compose.ui.platform.LocalContext
@@ -66,7 +70,7 @@ internal fun decode(path: String, kind: FileKind, max: Int): Bitmap? = runCatchi
 
 /** A thumbnail where the file has one, otherwise its glyph. */
 @Composable
-fun Thumb(entry: FileEntry, modifier: Modifier, max: Int = 384, fit: ContentScale = ContentScale.Crop) {
+fun Thumb(entry: FileEntry, modifier: Modifier, max: Int = 384, fit: ContentScale = ContentScale.Crop, badge: Boolean = true) {
     val tint = kindTint(entry.kind)
     val key = "${entry.path}|${entry.modified}|$max"
     val media = entry.kind == FileKind.IMAGE || entry.kind == FileKind.VIDEO || entry.kind == FileKind.AUDIO
@@ -91,7 +95,7 @@ fun Thumb(entry: FileEntry, modifier: Modifier, max: Int = 384, fit: ContentScal
             Icon(Glyphs.of(entry.kind), null, tint = tint)
         } else {
             Image(shown.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = fit, filterQuality = FilterQuality.High)
-            if (entry.kind == FileKind.VIDEO && fit == ContentScale.Crop) Icon(Glyphs.of(entry.kind), null)
+            if (badge && entry.kind == FileKind.VIDEO && fit == ContentScale.Crop) PlayBadge()
         }
         // How far this video has been watched.
         if (entry.kind == FileKind.VIDEO && fit == ContentScale.Crop) {
@@ -99,6 +103,24 @@ fun Thumb(entry: FileEntry, modifier: Modifier, max: Int = 384, fit: ContentScal
             val done = remember(entry.path, store.version) { store.fraction(entry.path) }
             if (done > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(done).height(3.dp).background(MaterialTheme.colorScheme.primary))
         }
+    }
+}
+
+/** A small round play mark that says "video" and scales with the thumbnail. */
+@Composable
+private fun PlayBadge() {
+    Canvas(Modifier.fillMaxSize()) {
+        val r = minOf(size.minDimension * 0.2f, 18.dp.toPx())
+        drawCircle(Color.Black.copy(alpha = 0.55f), r)
+        drawCircle(Color.White.copy(alpha = 0.9f), r, style = Stroke(1.dp.toPx()))
+        // Nudged right, so the triangle looks centred.
+        val play = Path().apply {
+            moveTo(center.x - r * 0.28f, center.y - r * 0.45f)
+            lineTo(center.x + r * 0.5f, center.y)
+            lineTo(center.x - r * 0.28f, center.y + r * 0.45f)
+            close()
+        }
+        drawPath(play, Color.White)
     }
 }
 
@@ -120,7 +142,7 @@ fun GridCell(entry: FileEntry, selected: Boolean, modifier: Modifier, onClick: (
 fun FindBar(model: AveonixViewModel) {
     Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
         OutlinedTextField(
-            model.query, model::search, Modifier.fillMaxWidth(), singleLine = true,
+            model.query, model::search, Modifier.fillMaxWidth().autoFocus(), singleLine = true,
             shape = androidx.compose.foundation.shape.CircleShape,
             placeholder = { Text(stringResource(R.string.search_hint)) },
         )

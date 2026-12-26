@@ -1,5 +1,6 @@
 package com.aveonix.app.ui.lock
 
+import com.aveonix.app.ui.autoFocus
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import com.aveonix.app.ui.fastScroll
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -257,7 +258,7 @@ private fun ShelfPage(
         }
         search?.let { typed ->
             OutlinedTextField(
-                typed, { search = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                typed, { search = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).autoFocus(),
                 singleLine = true, shape = CircleShape, placeholder = { Text("Search ${shelf.title.lowercase()}") },
             )
         }

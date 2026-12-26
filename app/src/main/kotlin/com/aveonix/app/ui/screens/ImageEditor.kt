@@ -1,5 +1,6 @@
 package com.aveonix.app.ui.screens
 
+import com.aveonix.app.ui.RulerBar
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
@@ -323,30 +324,12 @@ fun ImageEditor(entry: FileEntry, onClose: () -> Unit, onSaved: () -> Unit) {
             IconButton({ close() }) { Icon(Glyphs.Close, stringResource(R.string.close), tint = Color.White) }
             IconButton({ undo() }, enabled = past.isNotEmpty()) { Icon(Glyphs.Undo, "Undo", tint = if (past.isEmpty()) Grey else Color.White) }
             IconButton({ redo() }, enabled = future.isNotEmpty()) { Icon(Glyphs.Redo, "Redo", tint = if (future.isEmpty()) Grey else Color.White) }
-            Box(
-                Modifier.size(48.dp).pointerInput(Unit) {
-                    detectTapGestures(onPress = { comparing = true; tryAwaitRelease(); comparing = false })
-                },
-                Alignment.Center,
-            ) { Icon(Glyphs.Eye, "Hold to see the original", tint = if (comparing) Accent else Color.White) }
             Spacer(Modifier.weight(1f))
             TextButton(
                 { change(PhotoEdit()); ratio = null; selected = null }, enabled = changed && !saving,
                 colors = ButtonDefaults.textButtonColors(contentColor = Color.White, disabledContentColor = Grey),
             ) { Text(stringResource(R.string.edit_reset)) }
-            Button(
-                { exporting = true },
-                enabled = !saving && source != null,
-                colors = ButtonDefaults.buttonColors(Accent, Color.White, Color(0xFF2A2A30), Grey),
-                modifier = Modifier.size(width = 98.dp, height = 52.dp).semantics(mergeDescendants = true) {},
-                contentPadding = PaddingValues(0.dp),
-            ) {
-                Icon(Glyphs.Save, null, Modifier.size(20.dp))
-                Column(Modifier.padding(start = 8.dp)) {
-                    Text("Save", fontSize = 16.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold)
-                    Text("a copy", fontSize = 11.sp, lineHeight = 12.sp)
-                }
-            }
+            ExportButton(enabled = !saving && source != null) { exporting = true }
         }
         Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().padding(8.dp), Alignment.Center) {
             val picture = shown
@@ -667,6 +650,14 @@ fun ImageEditor(entry: FileEntry, onClose: () -> Unit, onSaved: () -> Unit) {
                 CircularProgressIndicator(color = Accent)
                 TextButton({ confirm = true }) { Text("Cancel") }
             }
+            // Bottom right corner of the preview area.
+            Box(
+                Modifier.align(Alignment.BottomEnd).size(40.dp).clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.55f)).pointerInput(Unit) {
+                        detectTapGestures(onPress = { comparing = true; tryAwaitRelease(); comparing = false })
+                    },
+                Alignment.Center,
+            ) { Icon(Glyphs.Eye, "Hold to see the original", Modifier.size(22.dp), tint = if (comparing) Accent else Color.White) }
         }
         if (failed) Text(stringResource(R.string.edit_failed), color = Color(0xFFFF8A80))
         Column(
@@ -697,18 +688,18 @@ fun ImageEditor(entry: FileEntry, onClose: () -> Unit, onSaved: () -> Unit) {
                     }
                 }
                 Tool.ADJUST -> {
-                    Slide("${param.label} ${(edit.value(param) * 100).roundToInt()}", edit.value(param), param.low..param.high, { keep() }) {
+                    Slide(param.label, edit.value(param), param.low..param.high, { keep() }) {
                         edit = edit.copy(values = if (it == 0f) edit.values - param else edit.values + (param to it))
                     }
                     Pills { Param.entries.forEach { Pill(it.label, param == it, edit.value(it) != 0f) { param = it } } }
                     Pills {
                         Pill("Auto enhance", icon = Glyphs.Sparkles) { picture?.let { change(edit.copy(values = edit.values + autoValues(it))) } }
-                        Pill("Clear adjustments") { change(edit.copy(values = emptyMap())) }
+                        Pill("Clear ${param.label.lowercase()}", icon = Glyphs.Close) { change(edit.copy(values = edit.values - param)) }
                     }
                 }
                 Tool.FILTERS -> {
                     if (edit.look != Look.NONE) {
-                        Slide("Strength ${(edit.strength * 100).roundToInt()}", edit.strength, 0f..1f, { keep() }) { edit = edit.copy(strength = it) }
+                        Slide("Strength", edit.strength, 0f..1f, { keep() }) { edit = edit.copy(strength = it) }
                     }
                     Pills {
                         Look.entries.forEach { look ->
@@ -740,7 +731,7 @@ fun ImageEditor(entry: FileEntry, onClose: () -> Unit, onSaved: () -> Unit) {
                             Pill("Keep original", icon = Glyphs.Close) { change(edit.copy(cut = null)) }
                         }
                         if (cut.auto) {
-                            Slide("Strength ${(cut.strength * 100).roundToInt()}", cut.strength, 0.05f..1f, { keep() }) { edit = edit.copy(cut = cut.copy(strength = it)) }
+                            Slide("Strength", cut.strength, 0.05f..1f, { keep() }) { edit = edit.copy(cut = cut.copy(strength = it)) }
                         }
                         Slide("Brush size", rubber, 0.01f..0.2f, {}) { rubber = it }
                         Pills { Pill("See-through", cut.back == null) { change(edit.copy(cut = cut.copy(back = null))) } }
@@ -933,7 +924,7 @@ fun ImageEditor(entry: FileEntry, onClose: () -> Unit, onSaved: () -> Unit) {
                 Pills { listOf("Auto", "JPG", "PNG", "WEBP").forEach { Pill(it, format == it) { format = it } } }
                 Pills { listOf(100, 75, 50, 25).forEach { Pill("$it%", edit.scale == it) { edit = edit.copy(scale = it) } } }
                 Text("Quality ${quality.roundToInt()}")
-                Slider(quality, { quality = it }, valueRange = 40f..100f)
+                RulerBar(quality, { quality = it }, valueRange = 40f..100f)
             }
         },
     )
@@ -982,8 +973,31 @@ internal fun Pill(label: String, on: Boolean = false, marked: Boolean = false, i
         Modifier.clip(CircleShape).background(if (on) Accent else Quiet).clickable(onClick = tap).padding(horizontal = 14.dp, vertical = 7.dp),
         Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
     ) {
-        if (icon != null) Icon(icon, null, Modifier.size(16.dp), tint = ink)
+        val picture = icon ?: pillIcon(label)
+        if (picture != null) Icon(picture, null, Modifier.size(16.dp), tint = ink)
         Text(label, color = ink, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/** Every choice gets a picture beside its word, picked from what the word says. */
+private fun pillIcon(label: String): ImageVector? {
+    val word = label.lowercase()
+    fun has(vararg parts: String) = parts.any { it in word }
+    return when {
+        ':' in word || word == "original" || word == "free" -> Glyphs.Frame
+        word.endsWith("×") -> Glyphs.Gauge
+        has("exposure", "brightness", "highlight", "shadow", "warm", "light") -> Glyphs.Sun
+        has("vignette", "grain", "fade", "enhance", "slow zoom") -> Glyphs.Sparkles
+        has("contrast", "saturation", "sharp", "hue", "tint") -> Glyphs.Sliders
+        has("text", "word", "font", "caption", "serif", "mono", "bold", "classic", "clear text") -> Glyphs.Type
+        has("pen", "neon", "marker", "dashed", "brush", "eraser", "erase") -> Glyphs.Brush
+        has("line", "arrow", "box", "oval", "pixel") -> Glyphs.Edit
+        has("frame", "bars", "fit", "fill", "reset", "see-through") -> Glyphs.Resize
+        has("mute") -> Glyphs.Volume
+        has("repeat", "bring back") -> Glyphs.Repeat
+        has("start", "playhead", "whole") -> Glyphs.PlayLine
+        has("every", "all") -> Glyphs.SelectAll
+        else -> Glyphs.Wand
     }
 }
 
@@ -1000,7 +1014,7 @@ internal fun Dots(chosen: Int, pick: (Int) -> Unit) {
 @Composable
 internal fun Slide(label: String, value: Float, range: ClosedFloatingPointRange<Float>, done: () -> Unit, change: (Float) -> Unit) {
     Row(Modifier.fillMaxWidth().height(34.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.width(112.dp), color = Color.White, style = MaterialTheme.typography.labelMedium)
-        Slider(value, change, Modifier.weight(1f), valueRange = range, onValueChangeFinished = done)
+        Text(label, Modifier.width(96.dp), color = Color.White, style = MaterialTheme.typography.labelMedium)
+        RulerBar(value, change, Modifier.weight(1f), range, done, ink = Color.White)
     }
 }

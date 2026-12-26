@@ -1,5 +1,8 @@
 package com.aveonix.app.ui.actions
 
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.HorizontalDivider
+import com.aveonix.app.ui.autoFocus
 import com.aveonix.app.ui.fastScroll
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.aveonix.app.ui.rememberChoice
@@ -252,7 +255,7 @@ fun AppsPage(model: AveonixViewModel) {
             }
             query?.let { text ->
                 OutlinedTextField(
-                    text, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp), singleLine = true,
+                    text, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp).autoFocus(), singleLine = true,
                     shape = CircleShape, placeholder = { Text(if (apk) "Search APK files" else "Search apps") },
                 )
             }
@@ -271,13 +274,16 @@ fun AppsPage(model: AveonixViewModel) {
                 val scroll = rememberLazyListState()
                 LazyColumn(Modifier.fillMaxSize().fastScroll(scroll), state = scroll, contentPadding = PaddingValues(bottom = 24.dp)) {
                     if (page == 0 && !model.usageAllowed) item {
-                        Column(
-                            Modifier.fillMaxWidth().padding(12.dp)
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(20.dp)).padding(16.dp),
-                        ) {
-                            Text("See real app sizes", style = MaterialTheme.typography.titleMedium)
-                            Text("1. Tap Turn on.\n2. Choose Aveonix.\n3. Allow usage access, then come back.", style = MaterialTheme.typography.bodySmall)
-                            Button({ AppStats.openSettings(context) }, Modifier.padding(top = 10.dp)) { Text("Turn on") }
+                        // A flat line at the top, not a card.
+                        Column {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("See real app sizes", style = MaterialTheme.typography.titleSmall)
+                                    Text("Choose Aveonix, allow usage access, then come back.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                TextButton({ AppStats.openSettings(context) }) { Text("Turn on") }
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         }
                     }
                     item {

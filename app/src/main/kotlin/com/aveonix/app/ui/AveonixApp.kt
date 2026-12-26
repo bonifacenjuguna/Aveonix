@@ -90,14 +90,16 @@ fun AveonixApp(playIntro: Boolean, model: AveonixViewModel = viewModel()) {
                     }
                 }
 
-                when (model.hasAccess) {
-                    true -> {
-                        Shell(model)
-                        LaunchedEffect(model.shortcut, model.volumes) { model.runShortcut() }
-                        Incoming(model)
-                    }
-                    false -> AccessRequest(model)
-                    null -> Unit
+                val granted = model.hasAccess
+                if (granted == true || (granted == false && model.skippedAccess)) Shell(model)
+                if (granted == true) {
+                    LaunchedEffect(model.shortcut, model.volumes) { model.runShortcut() }
+                    Incoming(model)
+                    if (!model.lock.locked) ShareIn(model)
+                }
+                if (granted == false && (!model.skippedAccess || model.askingAccess)) {
+                    BackHandler(enabled = model.askingAccess) { model.askingAccess = false }
+                    AccessScreen(model.askedForAccess, rememberAccessRequest(model)) { model.accessLater() }
                 }
 
                 com.aveonix.app.ui.screens.WatchStorage(model)
@@ -110,28 +112,26 @@ fun AveonixApp(playIntro: Boolean, model: AveonixViewModel = viewModel()) {
     }
 }
 
+/** Opens whichever system page or dialog grants file access on this Android version. */
 @Composable
-private fun AccessRequest(model: AveonixViewModel) {
+internal fun rememberAccessRequest(model: AveonixViewModel): () -> Unit {
     val context = LocalContext.current
     val activity = LocalActivity.current
     val legacyRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         model.refresh()
     }
-    AccessScreen(
-        denied = model.askedForAccess,
-        onGrant = {
-            val blocked = model.askedForAccess &&
-                activity?.shouldShowRequestPermissionRationale(Manifest.permission.WRITE_EXTERNAL_STORAGE) == false
-            model.onAccessRequested()
-            if (StorageAccess.usesSettingsScreen) {
-                StorageAccess.openAllFilesSettings(context)
-            } else if (blocked) {
-                StorageAccess.openAppDetails(context)
-            } else {
-                legacyRequest.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-            }
-        },
-    )
+    return {
+        val blocked = model.askedForAccess &&
+            activity?.shouldShowRequestPermissionRationale(Manifest.permission.WRITE_EXTERNAL_STORAGE) == false
+        model.onAccessRequested()
+        if (StorageAccess.usesSettingsScreen) {
+            StorageAccess.openAllFilesSettings(context)
+        } else if (blocked) {
+            StorageAccess.openAppDetails(context)
+        } else {
+            legacyRequest.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        }
+    }
 }
 
 @Composable

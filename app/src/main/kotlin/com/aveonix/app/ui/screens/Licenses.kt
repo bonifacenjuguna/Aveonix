@@ -24,6 +24,7 @@ private class Credit(val name: String, val use: String, val owner: String, val l
 private val credits = listOf(
     Credit("Jetpack Compose and AndroidX", "Screens and app foundations", "The Android Open Source Project", "Apache-2.0"),
     Credit("Kotlin and coroutines", "The language and background work", "JetBrains s.r.o. and contributors", "Apache-2.0"),
+    Credit("AndroidX Media3", "Video editor preview and export", "The Android Open Source Project", "Apache-2.0"),
     Credit("PdfBox-Android", "PDF handling. Includes Apache PDFBox, FontBox, Adobe CMaps and Liberation fonts (SIL OFL 1.1)", "Tom Roush, The Apache Software Foundation", "Apache-2.0"),
     Credit("Bouncy Castle", "Cryptography used by PdfBox-Android", "Copyright (c) 2000-2023 The Legion of the Bouncy Castle Inc.", "MIT"),
     Credit("commonmark-java", "Markdown", "Copyright (c) 2015, Atlassian Pty Ltd", "BSD-2"),
@@ -47,6 +48,7 @@ internal fun Licenses(close: () -> Unit) {
                 }
                 listOf(
                     "App foundations" to listOf("Jetpack Compose and AndroidX", "Kotlin and coroutines"),
+                    "Video" to listOf("AndroidX Media3"),
                     "Documents" to listOf("PdfBox-Android", "Bouncy Castle", "commonmark-java"),
                     "Icons" to listOf("Lucide", "Feather"),
                     "Sound" to listOf("LAME 3.100"),
@@ -61,7 +63,7 @@ internal fun Licenses(close: () -> Unit) {
                     Column(Modifier.clickable { shown = if (open) "" else c.name }.padding(horizontal = 20.dp, vertical = 10.dp)) {
                         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
                             Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), Alignment.Center) {
-                                Icon(when (group) { "Documents" -> Glyphs.Document; "Icons" -> Glyphs.Brush; "Sound" -> Glyphs.Audio; else -> Glyphs.Grid }, null, Modifier.size(20.dp))
+                                Icon(when (group) { "Documents" -> Glyphs.Document; "Icons" -> Glyphs.Brush; "Sound" -> Glyphs.Audio; "Video" -> Glyphs.Video; else -> Glyphs.Grid }, null, Modifier.size(20.dp))
                             }
                             Column(Modifier.weight(1f)) {
                                 Text(c.name, style = MaterialTheme.typography.titleMedium)

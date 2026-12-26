@@ -55,8 +55,11 @@ fun HomeScreen(model: AveonixViewModel, onMenu: () -> Unit) {
             Spacer(Modifier.weight(1f))
             Spacer(Modifier.width(44.dp))
         }
-        Text(stringResource(R.string.recent), Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
-        RecentStack(model, Modifier.height(212.dp).fillMaxWidth())
+        if (model.hasAccess == false) AccessBeacon(com.aveonix.app.ui.rememberAccessRequest(model), Modifier.height(232.dp))
+        else {
+            Text(stringResource(R.string.recent), Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+            RecentStack(model, Modifier.height(212.dp).fillMaxWidth())
+        }
         Preview(model)
         Surface(onClick = model::openSearch, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), shape = CircleShape, color = colors.surfaceContainerLow) {
             Row(Modifier.height(54.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -81,8 +84,8 @@ fun HomeScreen(model: AveonixViewModel, onMenu: () -> Unit) {
                             Icon(if (c == Category.DOWNLOADS) Glyphs.Download else Glyphs.of(c.kind), null, tint = colors.primary)
                             Column(Modifier.padding(start = 18.dp)) {
                                 Text(stringResource(c.title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                val bytes = if (c == Category.APPS) model.appBytes else model.sizes[c]
-                                Text(bytes?.let { Formatter.formatFileSize(context, it) } ?: if (c == Category.APPS && !model.usageAllowed) "Set up inside" else "", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = colors.onSurfaceVariant, maxLines = 1)
+                                val bytes = if (c == Category.APPS) model.appBytes else model.sizes[c].takeIf { model.hasAccess == true }
+                                Text(bytes?.let { Formatter.formatFileSize(context, it) } ?: "", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = colors.onSurfaceVariant, maxLines = 1)
                             }
                         }
                     }
@@ -95,7 +98,7 @@ fun HomeScreen(model: AveonixViewModel, onMenu: () -> Unit) {
         Dock(wrap = true, modifier = Modifier.align(Alignment.CenterHorizontally), items = listOf(
             DockItem(Glyphs.Browse, R.string.tab_browse) { model.select(Tab.BROWSE) },
             DockItem(Glyphs.Star, R.string.starred, click = model::openFavorites),
-            DockItem(Glyphs.Lock, R.string.vault) { model.vaultPage = com.aveonix.app.VaultPage.OPEN },
+            DockItem(Glyphs.Lock, R.string.vault) { if (!model.needsAccess()) model.vaultPage = com.aveonix.app.VaultPage.OPEN },
             DockItem(Glyphs.Tools, R.string.tab_tools) { model.select(Tab.TOOLS) },
         ))
     }

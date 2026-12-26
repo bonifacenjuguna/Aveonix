@@ -1,5 +1,6 @@
 package com.aveonix.app.ui.actions
 
+import com.aveonix.app.ui.SeekBar
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.aveonix.app.ui.video.SpeedPicker
@@ -100,8 +101,8 @@ private fun Cover(player: Player, modifier: Modifier, art: android.graphics.Bitm
 }
 
 @Composable
-private fun Control(icon: ImageVector, label: Int, size: Int = 48, click: () -> Unit) {
-    IconButton(click, Modifier.size(size.dp)) { Icon(icon, stringResource(label), Modifier.size(if (size >= 64) 36.dp else 24.dp)) }
+private fun Control(icon: ImageVector, label: Int, size: Int = 48, glyph: Int = 24, click: () -> Unit) {
+    IconButton(click, Modifier.size(size.dp)) { Icon(icon, stringResource(label), Modifier.size(glyph.dp)) }
 }
 
 @Composable
@@ -160,9 +161,9 @@ private fun MiniPlayer(player: Player, lift: MutableFloatState, hide: () -> Unit
                 Box(contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(
                         progress = { if (player.duration > 0) (at.toFloat() / player.duration).coerceIn(0f, 1f) else 0f },
-                        modifier = Modifier.size(42.dp), color = colors.primary, trackColor = colors.onSurface.copy(alpha = 0.15f), strokeWidth = 2.dp,
+                        modifier = Modifier.size(36.dp), color = colors.primary, trackColor = colors.onSurface.copy(alpha = 0.15f), strokeWidth = 2.dp,
                     )
-                    Control(if (player.playing) Glyphs.Pause else Glyphs.Play, if (player.playing) R.string.pause else R.string.play, 38) { player.toggle() }
+                    Control(if (player.playing) Glyphs.Pause else Glyphs.Play, if (player.playing) R.string.pause else R.string.play, 32, 18) { player.toggle() }
                 }
                 Control(Glyphs.Next, R.string.next, 38) { player.skip(1) }
                 Control(Glyphs.Close, R.string.close, 32) { hide() }
@@ -194,7 +195,7 @@ private fun FullPlayer(model: AveonixViewModel, shrink: () -> Unit, back: () -> 
     var list by remember { mutableStateOf(false) }
     var drag by remember { mutableFloatStateOf(0f) }
     val audio = LocalContext.current.getSystemService(AudioManager::class.java)
-    val top = remember { audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC) }
+    val loud = remember { com.aveonix.app.Loudness(audio, player.sound) }
     var level by remember { mutableFloatStateOf(0f) }
     var touched by remember { mutableIntStateOf(0) }
     var hint by remember { mutableIntStateOf(0) }
@@ -246,9 +247,9 @@ private fun FullPlayer(model: AveonixViewModel, shrink: () -> Unit, back: () -> 
                     Modifier.weight(1f).fillMaxWidth().mediaGestures(
                         onSide = { player.skip(if (it) 1 else -1) },
                         onVertical = { change, _ ->
-                            if (!bar) level = audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / top
-                            level = (level + change * 1.5f).coerceIn(0f, 1f)
-                            audio.setStreamVolume(AudioManager.STREAM_MUSIC, (level * top).roundToInt(), 0)
+                            if (!bar) level = loud.now()
+                            level = (level + change * 260f).coerceIn(0f, loud.most)
+                            loud.set(level)
                             bar = true
                             touched++
                         },
@@ -285,7 +286,7 @@ private fun FullPlayer(model: AveonixViewModel, shrink: () -> Unit, back: () -> 
                             Cover(player, Modifier.fillMaxWidth(0.8f).aspectRatio(1f).clip(RoundedCornerShape(28.dp)), art)
                         }
                     }
-                    if (bar) LevelBar(level, colors.primary, Glyphs.Volume, Modifier.align(Alignment.CenterEnd))
+                    if (bar) LevelBar(level / loud.most, colors.primary, Glyphs.Volume, Modifier.align(Alignment.CenterEnd).offset(x = 20.dp), level.roundToInt())
                     if (hint != 0) Text(
                         if (hint > 0) "+${hint}s" else "${hint}s",
                         Modifier.align(if (hint > 0) Alignment.TopEnd else Alignment.TopStart).padding(8.dp),
@@ -304,10 +305,11 @@ private fun FullPlayer(model: AveonixViewModel, shrink: () -> Unit, back: () -> 
                     Text(player.artist, maxLines = 1, color = colors.onSurfaceVariant)
                 }
                 val length = player.duration.coerceAtLeast(1)
-                Slider(
-                    (scrub ?: if (player.duration > 0) at.toFloat() else 0f).coerceIn(0f, length.toFloat()), { scrub = it }, valueRange = 0f..length.toFloat(),
+                SeekBar(
+                    (scrub ?: if (player.duration > 0) at.toFloat() else 0f).coerceIn(0f, length.toFloat()), { scrub = it },
+                    valueRange = 0f..length.toFloat(),
                     onValueChangeFinished = { scrub?.let { at = it.toInt(); player.seek(at) }; scrub = null },
-                    colors = SliderDefaults.colors(thumbColor = ink, activeTrackColor = ink, inactiveTrackColor = ink.copy(alpha = 0.25f)),
+                    ink = ink,
                 )
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                     Text(time(scrub?.toInt() ?: if (player.duration > 0) at else 0), style = MaterialTheme.typography.labelMedium)
@@ -319,9 +321,9 @@ private fun FullPlayer(model: AveonixViewModel, shrink: () -> Unit, back: () -> 
                         Control(Glyphs.Shuffle, R.string.shuffle) { player.toggleShuffle() }
                     }
                     Control(Glyphs.Previous, R.string.previous, 52) { player.skip(-1) }
-                    Box(Modifier.size(68.dp).clip(CircleShape).background(ink), Alignment.Center) {
+                    Box(Modifier.size(50.dp).clip(CircleShape).background(ink), Alignment.Center) {
                         CompositionLocalProvider(LocalContentColor provides colors.background) {
-                            Control(if (player.playing) Glyphs.Pause else Glyphs.Play, if (player.playing) R.string.pause else R.string.play, 64) { player.toggle() }
+                            Control(if (player.playing) Glyphs.Pause else Glyphs.Play, if (player.playing) R.string.pause else R.string.play, 48, 24) { player.toggle() }
                         }
                     }
                     Control(Glyphs.Next, R.string.next, 52) { player.skip(1) }

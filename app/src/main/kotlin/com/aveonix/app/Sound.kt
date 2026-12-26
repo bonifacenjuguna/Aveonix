@@ -9,6 +9,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 
+/** The top of extra volume, +8 dB. Held well below the point where the booster gets harsh. */
+const val MOST_BOOST = 800
+private const val SOFT_BASS = 150
+
 /** Equalizer, bass and extra volume on the player's own audio session. Some phones lack some of them. */
 class Sound(context: Context, session: Int) {
     private val prefs = context.getSharedPreferences("audio", Context.MODE_PRIVATE)
@@ -35,7 +39,7 @@ class Sound(context: Context, session: Int) {
     var bass by mutableStateOf(prefs.getInt("bass", 0))
         private set
     /** Gain above normal full volume, in millibels. */
-    var boost by mutableStateOf(prefs.getInt("boost", 0))
+    var boost by mutableStateOf(prefs.getInt("boost_set", MOST_BOOST).coerceIn(0, MOST_BOOST))
         private set
 
     fun turn(value: Boolean) {
@@ -65,8 +69,10 @@ class Sound(context: Context, session: Int) {
         apply()
     }
 
-    fun boostTo(value: Int) {
-        boost = value
+    /** [keep] remembers the choice; volume swipes pass false, so the next start is full again. */
+    fun boostTo(value: Int, keep: Boolean = true) {
+        boost = value.coerceIn(0, MOST_BOOST)
+        if (keep) prefs.edit { putInt("boost_set", boost) }
         apply()
     }
 
@@ -79,8 +85,10 @@ class Sound(context: Context, session: Int) {
         }
         runCatching {
             bassBoost?.let {
-                it.setStrength(bass.toShort())
-                it.enabled = on && bass > 0
+                // Extra volume brings a little bass with it, even with the equaliser off.
+                val strength = maxOf(if (on) bass else 0, if (boost > 0) SOFT_BASS else 0)
+                it.setStrength(strength.toShort())
+                it.enabled = strength > 0
             }
         }
         runCatching {
@@ -92,7 +100,6 @@ class Sound(context: Context, session: Int) {
         prefs.edit {
             putBoolean("eq_on", on)
             putInt("bass", bass)
-            putInt("boost", boost)
             putInt("preset", chosen)
             levels.forEachIndexed { i, level -> putInt("band$i", level) }
         }

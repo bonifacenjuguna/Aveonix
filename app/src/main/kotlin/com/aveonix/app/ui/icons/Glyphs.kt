@@ -33,6 +33,7 @@ object Glyphs {
     val Amoled = glyph("amoled", "M11 3a9 9 0 1 0 10 10a7 7 0 0 1-10-10zM18 2l1 3l3 1l-3 1l-1 3l-1-3l-3-1l3-1z", solid = true)
     val Sort = glyph("sort", "M0 0m21 16-4 4-4-4M17 20V4M0 0m3 8 4-4 4 4M7 4v16")
     val Pie = glyph("pie", "M21 12c.552 0 1.005-.449.95-.998a10 10 0 0 0-8.953-8.951c-.55-.055-.998.398-.998.95v8a1 1 0 0 0 1 1zM21.21 15.89A10 10 0 1 1 8 2.83")
+    val Code = glyph("code", "M16 18l6-6-6-6M8 6l-6 6 6 6")
     val Plus = glyph("plus", "M5 12h14M12 5v14")
     val Copy = glyph("copy", "M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2zM4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2")
     val Move = glyph("move", "M2 13h8M2 9V5a2 2 0 012-2h3.9a2 2 0 011.69.9l.81 1.2a2 2 0 001.67.9H20a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2v-1M0 0m7 16 3-3-3-3")

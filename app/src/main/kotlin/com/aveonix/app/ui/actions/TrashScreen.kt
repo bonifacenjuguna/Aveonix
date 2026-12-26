@@ -215,7 +215,7 @@ fun TrashScreen(model: AveonixViewModel) {
                         }
                         if (!on) Text(stringResource(R.string.trash_off_note))
                         Text(stringResource(R.string.trash_keeps) + " " + pluralStringResource(R.plurals.trash_days, days, days))
-                        Slider(days.toFloat(), { days = it.roundToInt() }, valueRange = 1f..90f)
+                        com.aveonix.app.ui.SeekBar(days.toFloat(), { days = it.roundToInt() }, valueRange = 1f..90f)
                         Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
                             listOf(1, 7, 30, 60, 90).forEach { Pick(days == it, "$it") { days = it } }
                         }

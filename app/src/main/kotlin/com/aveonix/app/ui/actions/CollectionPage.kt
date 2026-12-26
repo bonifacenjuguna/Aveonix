@@ -1,5 +1,6 @@
 package com.aveonix.app.ui.actions
 
+import com.aveonix.app.ui.autoFocus
 import com.aveonix.app.ui.fastScroll
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import com.aveonix.app.ui.rememberChoice
@@ -86,11 +87,13 @@ fun CollectionPage(model: AveonixViewModel) {
 
         // Deleted files drop out as soon as the storage changes.
         // Checked off the main thread, so a large library does not stall the page.
-        val present by androidx.compose.runtime.key(title) {
-            produceState(all, all, model.revision) {
-                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { all.filter { File(it.path).exists() } }
+        val checked by androidx.compose.runtime.key(title) {
+            produceState<Pair<List<FileEntry>, List<FileEntry>>?>(null, all, model.revision) {
+                value = all to kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { all.filter { File(it.path).exists() } }
             }
         }
+        // Until the check has caught up with a new list, show that list rather than the old, empty one.
+        val present = checked?.takeIf { it.first === all }?.second ?: all
         val search = title == R.string.find
         var kind by remember(title) { mutableStateOf<FileKind?>(null) }
         // Search stays on its history until something is typed or a type is picked.
@@ -161,6 +164,10 @@ fun CollectionPage(model: AveonixViewModel) {
                             if (selecting) pluralStringResource(R.plurals.selected_count, model.selection.size, model.selection.size) else stringResource(title),
                             style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
+                        if (selecting) Text(
+                            com.aveonix.app.ui.selectedSize(model.selection.toSet()),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
+                        )
                         if (!selecting && entries.isNotEmpty()) Text(
                             "${entries.size} items · ${Formatter.formatFileSize(context, entries.sumOf { it.size })}",
                             style = MaterialTheme.typography.bodySmall,
@@ -199,15 +206,6 @@ fun CollectionPage(model: AveonixViewModel) {
                             paths.forEach { model.toggle(it) }
                             model.startCarry(move)
                         }
-                        if (music.isNotEmpty()) IconButton({ model.clearSelection(); model.player.play(music, 0) }) {
-                            Icon(Glyphs.Play, stringResource(R.string.play))
-                        }
-                        IconButton({
-                            chosen.filter { it.path !in model.favorites }.forEach { model.toggleFavorite(it.path) }
-                            model.clearSelection()
-                        }) { val all = chosen.isNotEmpty() && chosen.all { it.path in model.favorites }
-                            Icon(if (all) Glyphs.StarFilled else Glyphs.Star, stringResource(if (all) R.string.starred else R.string.favorite_short))
-                        }
                         IconButton({ if (!shareFiles(context, model.selection.toList())) model.show(R.string.problem_failed) }) {
                             Icon(Glyphs.Share, stringResource(R.string.share))
                         }
@@ -218,7 +216,13 @@ fun CollectionPage(model: AveonixViewModel) {
                                 @Composable
                                 fun item(label: Int, icon: androidx.compose.ui.graphics.vector.ImageVector, act: () -> Unit) =
                                     DropdownMenuItem({ Text(stringResource(label)) }, { more = false; act() }, leadingIcon = { Icon(icon, null) })
+                                val liked = chosen.isNotEmpty() && chosen.all { it.path in model.favorites }
+                                item(if (liked) R.string.starred else R.string.favorite_short, if (liked) Glyphs.StarFilled else Glyphs.Star) {
+                                    chosen.filter { it.path !in model.favorites }.forEach { model.toggleFavorite(it.path) }
+                                    model.clearSelection()
+                                }
                                 if (music.isNotEmpty()) {
+                                    item(R.string.play, Glyphs.Play) { model.clearSelection(); model.player.play(music, 0) }
                                     item(R.string.add_to_playlist, Glyphs.Rows) { model.clearSelection(); model.audioPage = AudioPage.AddTo(music.map { it.path }) }
                                     item(R.string.play_next, Glyphs.Plus) { model.clearSelection(); model.player.playNext(music) }
                                     item(R.string.shuffle, Glyphs.Shuffle) { model.clearSelection(); model.player.play(music.shuffled(), 0) }
@@ -235,7 +239,7 @@ fun CollectionPage(model: AveonixViewModel) {
                 }
                 AnimatedVisibility(searching) {
                     OutlinedTextField(
-                        query, { query = it }, Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp), singleLine = true,
+                        query, { query = it }, Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp).autoFocus(), singleLine = true,
                         shape = androidx.compose.foundation.shape.CircleShape, placeholder = { Text(stringResource(R.string.search_hint)) },
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { savePast() }),
@@ -260,7 +264,7 @@ fun CollectionPage(model: AveonixViewModel) {
                         FileKind.IMAGE to R.string.only_images, FileKind.VIDEO to R.string.only_videos, FileKind.AUDIO to R.string.only_audio,
                         FileKind.DOCUMENT to R.string.only_docs, FileKind.APP to R.string.apps, FileKind.ARCHIVE to R.string.archives,
                     ).forEach { (type, label) ->
-                        FilterChip(kind == type, { kind = if (kind == type) null else type; folder = null }, { Text(stringResource(label)) })
+                        com.aveonix.app.ui.Pick(kind == type, stringResource(label), Glyphs.of(type)) { kind = if (kind == type) null else type; folder = null }
                     }
                 }
                 if (!mixed && songs.isNotEmpty() && !selecting) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

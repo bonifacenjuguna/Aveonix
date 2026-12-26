@@ -1,5 +1,10 @@
 package com.aveonix.app.ui.video
 
+import com.aveonix.app.ui.screens.Thumb
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.LinearEasing
+import com.aveonix.app.ui.SeekBar
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.Canvas
@@ -105,8 +110,8 @@ fun VideoControls(
                 Row(Modifier.align(Alignment.Center), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                     if (video.queue.size > 1) Press(Glyphs.Previous, R.string.previous) { video.skip(-1); onTouch() }
                     Jump(true, R.string.back_ten) { video.seekBy(-10_000); onTouch() }
-                    Box(Modifier.size(72.dp).clip(CircleShape), Alignment.Center) {
-                        Press(if (video.playing) Glyphs.Pause else Glyphs.Play, if (video.playing) R.string.pause else R.string.play, 72) { video.toggle(); onTouch() }
+                    Box(Modifier.size(60.dp).clip(CircleShape), Alignment.Center) {
+                        Press(if (video.playing) Glyphs.Pause else Glyphs.Play, if (video.playing) R.string.pause else R.string.play, 60) { video.toggle(); onTouch() }
                     }
                     Jump(false, R.string.forward_ten) { video.seekBy(10_000); onTouch() }
                     if (video.queue.size > 1) Press(Glyphs.Next, R.string.next) { video.skip(1); onTouch() }
@@ -198,12 +203,12 @@ private fun Timeline(video: VideoSession, onTouch: () -> Unit) {
         }
     }
     val accent = MaterialTheme.colorScheme.primary
-    Slider(
+    SeekBar(
         (scrub ?: video.position.toFloat()).coerceIn(0f, length.toFloat()),
         { scrub = it; onTouch() },
         valueRange = 0f..length.toFloat(),
         onValueChangeFinished = { scrub?.let { video.seek(it.toInt()) }; scrub = null },
-        colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = Color.White.copy(alpha = 0.3f)),
+        ink = Color.White,
     )
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
         Text(clock(scrub?.toInt() ?: video.position), color = Color.White, style = MaterialTheme.typography.labelMedium)
@@ -241,16 +246,40 @@ private fun Ended(video: VideoSession, modifier: Modifier) {
             if (count == 1) video.skip(1) else count--
         }
     }
-    Surface(modifier = modifier.padding(24.dp), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (more) Text(video.queue[video.index + 1].name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (count > 0) Text(stringResource(R.string.next_in, count), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row {
-                TextButton({ count = 0; video.play() }) { Text(stringResource(R.string.replay)) }
-                if (count > 0) TextButton({ count = 0 }) { Text(stringResource(R.string.action_cancel)) }
-                if (more) TextButton({ video.skip(1) }) { Text(stringResource(R.string.play_next_now)) }
+    val colors = MaterialTheme.colorScheme
+    Surface(modifier = modifier.padding(24.dp).width(244.dp), shape = RoundedCornerShape(28.dp), color = colors.surfaceContainerHigh.copy(alpha = 0.96f)) {
+        Column(Modifier.padding(12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
+            if (more) {
+                val next = video.queue[video.index + 1]
+                // The next video's own picture; the ring around play is the countdown.
+                Box(Modifier.fillMaxWidth().height(116.dp).clip(RoundedCornerShape(20.dp)).clickable { video.skip(1) }, Alignment.Center) {
+                    Thumb(next, Modifier.fillMaxSize(), badge = false)
+                    val left by animateFloatAsState(count / 5f, tween(if (count in 1..4) 1000 else 0, easing = LinearEasing), label = "count")
+                    Box(Modifier.size(48.dp).background(Color.Black.copy(alpha = 0.6f), CircleShape), Alignment.Center) {
+                        if (count > 0) CircularProgressIndicator({ left }, Modifier.fillMaxSize().padding(3.dp), color = Color.White, strokeWidth = 3.dp, trackColor = Color.White.copy(alpha = 0.2f))
+                        Icon(Glyphs.Play, stringResource(R.string.play_next_now), Modifier.size(18.dp), tint = Color.White)
+                    }
+                }
+                Text(next.name, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, style = MaterialTheme.typography.labelLarge)
+                if (count > 0) Text(stringResource(R.string.next_in, count), color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                EndPill(Glyphs.Repeat, stringResource(R.string.replay)) { count = 0; video.play() }
+                if (count > 0) EndPill(Glyphs.Close, stringResource(R.string.action_cancel)) { count = 0 }
             }
         }
+    }
+}
+
+@Composable
+private fun EndPill(icon: ImageVector, label: String, click: () -> Unit) {
+    Row(
+        Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+            .clickable(onClick = click).heightIn(min = 40.dp).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, Modifier.padding(end = 6.dp).size(16.dp))
+        Text(label, maxLines = 1, style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -279,7 +308,7 @@ fun FloatingControls(video: VideoSession, modifier: Modifier) {
                 Row(Modifier.align(Alignment.Center), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
                     Box(round) { Jump(true, R.string.back_ten) { touched++; video.seekBy(-10_000) } }
                     Box(round) {
-                        Press(if (video.playing) Glyphs.Pause else Glyphs.Play, if (video.playing) R.string.pause else R.string.play, 48) { touched++; video.toggle() }
+                        Press(if (video.playing) Glyphs.Pause else Glyphs.Play, if (video.playing) R.string.pause else R.string.play, 40) { touched++; video.toggle() }
                     }
                     Box(round) { Jump(false, R.string.forward_ten) { touched++; video.seekBy(10_000) } }
                 }

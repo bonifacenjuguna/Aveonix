@@ -1,5 +1,8 @@
 package com.aveonix.app.ui
 
+import com.aveonix.app.ui.theme.Motion
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.infiniteRepeatable
@@ -38,14 +41,17 @@ val SelectionWash = Color(0xFF7D97C2).copy(alpha = 0.26f)
 /** Sits at the far end of a row, never on the logo. */
 @Composable
 fun SelectMark(on: Boolean, modifier: Modifier = Modifier) {
-    val blue = accentBlue()
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(8.dp)
+    val pop by animateFloatAsState(if (on) 1f else 0.9f, Motion.playful(), label = "tick")
     Box(
         modifier.padding(12.dp).size(24.dp)
-            .background(if (on) blue else Color.Transparent, CircleShape)
-            .border(2.dp, if (on) blue else MaterialTheme.colorScheme.outline, CircleShape),
+            .graphicsLayer { scaleX = pop; scaleY = pop }
+            .background(if (on) colors.primary else colors.surfaceContainerHigh.copy(alpha = 0.7f), shape)
+            .border(1.5.dp, if (on) colors.primary else colors.onSurfaceVariant, shape),
         Alignment.Center,
     ) {
-        if (on) Icon(Glyphs.Check, null, Modifier.size(15.dp), tint = Color.White)
+        if (on) Icon(Glyphs.Check, null, Modifier.size(16.dp), tint = colors.onPrimary)
     }
 }
 

@@ -167,7 +167,7 @@ fun VideoScreen(model: AveonixViewModel) {
 
     // Volume and brightness bars.
     val audio = remember { context.getSystemService(AudioManager::class.java) }
-    val loudest = remember { audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC) }
+    val loud = remember { com.aveonix.app.Loudness(audio, model.player.sound) }
     var volume by remember { mutableFloatStateOf(0f) }
     var light by remember { mutableFloatStateOf(0f) }
     var bar by remember { mutableIntStateOf(0) } // 1 volume, 2 brightness
@@ -175,8 +175,7 @@ fun VideoScreen(model: AveonixViewModel) {
     LaunchedEffect(barTick) { delay(900); bar = 0 }
     var jump by remember { mutableIntStateOf(0) }
     LaunchedEffect(jump) { delay(800); jump = 0 }
-    var scrubFrom by remember { mutableIntStateOf(-1) }
-    var scrubTo by remember { mutableIntStateOf(0) }
+    var swipe by remember { mutableFloatStateOf(0f) }
     var holding by remember { mutableStateOf(false) }
 
     val opening = remember { Animatable(if (reduced) 1f else 0f) }
@@ -316,16 +315,10 @@ fun VideoScreen(model: AveonixViewModel) {
                                 holding = on && !locked && video.playing
                                 video.boost(holding)
                             },
-                            scrub = { part ->
-                                if (!locked && video.ready) {
-                                    if (scrubFrom < 0) scrubFrom = video.position
-                                    // A full swipe covers 90 seconds, so fine control is easy.
-                                    scrubTo = (scrubFrom + part * 90_000).toInt().coerceIn(0, video.duration)
-                                }
-                            },
+                            scrub = { part -> if (!locked && video.queue.size > 1) swipe = part },
                             scrubEnd = {
-                                if (scrubFrom >= 0) video.seek(scrubTo)
-                                scrubFrom = -1
+                                if (abs(swipe) > 0.18f) video.skip(if (swipe < 0) 1 else -1)
+                                swipe = 0f
                             },
                             vertical = { change, left ->
                                 if (!locked) {
@@ -339,9 +332,9 @@ fun VideoScreen(model: AveonixViewModel) {
                                             bar = 2
                                         }
                                     } else {
-                                        if (bar != 1) volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / loudest
-                                        volume = (volume + change * 1.3f).coerceIn(0f, 1f)
-                                        audio.setStreamVolume(AudioManager.STREAM_MUSIC, (volume * loudest).roundToInt(), 0)
+                                        if (bar != 1) volume = loud.now()
+                                        volume = (volume + change * 240f).coerceIn(0f, loud.most)
+                                        loud.set(volume)
                                         bar = 1
                                     }
                                     barTick++
@@ -359,24 +352,25 @@ fun VideoScreen(model: AveonixViewModel) {
                     ),
                 )
 
-                if (bar == 1) LevelBar(volume, VolumeBlue, Glyphs.Volume, Modifier.align(Alignment.CenterEnd).padding(end = 24.dp))
-                if (bar == 2) LevelBar(light, BrightnessYellow, Glyphs.Sun, Modifier.align(Alignment.CenterStart).padding(start = 24.dp))
+                if (bar == 1) LevelBar(volume / loud.most, VolumeBlue, Glyphs.Volume, Modifier.align(Alignment.CenterEnd).padding(end = 4.dp), volume.roundToInt())
+                if (bar == 2) LevelBar(light, BrightnessYellow, Glyphs.Sun, Modifier.align(Alignment.CenterStart).padding(start = 4.dp))
                 if (jump != 0) Badge(
                     if (jump > 0) "+${jump}s" else "${jump}s",
                     Modifier.align(if (jump > 0) Alignment.CenterEnd else Alignment.CenterStart).padding(32.dp),
                 )
-                if (scrubFrom >= 0) {
-                    val moved = (scrubTo - scrubFrom) / 1000
-                    Badge("${clock(scrubTo)}  (${if (moved >= 0) "+" else ""}${moved}s)", Modifier.align(Alignment.Center))
-                }
-                if (holding) Badge("2x", Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 12.dp))
+                if (abs(swipe) > 0.18f) Badge(
+                    if (swipe < 0) "Next video" else "Previous video",
+                    Modifier.align(if (swipe < 0) Alignment.CenterEnd else Alignment.CenterStart).padding(32.dp),
+                )
+                // Same spot and size as the double tap card.
+                if (holding) Badge("2x", Modifier.align(Alignment.CenterEnd).padding(32.dp))
                 if (video.zoom != 1f && controls && !locked) TextButton(
                     { video.resetPosition() },
                     Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 64.dp),
                 ) { Text("${(video.zoom * 100).roundToInt()}%  ${stringResource(R.string.reset)}", color = Color.White) }
 
                 VideoControls(
-                    model, visible = controls, locked = locked, orientation = orientation,
+                    model, visible = controls && panel == Panel.NONE, locked = locked, orientation = orientation,
                     onLock = { locked = it; controls = true },
                     onRotate = { orientation = if (orientation == 1) 2 else 1; touched++ },
                     onPanel = { panel = it; controls = true },
@@ -410,8 +404,8 @@ fun VideoScreen(model: AveonixViewModel) {
 @Composable
 private fun Badge(text: String, modifier: Modifier) = Text(
     text,
-    modifier.background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 8.dp),
-    color = Color.White, style = MaterialTheme.typography.titleMedium,
+    modifier.background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 5.dp),
+    color = Color.White, style = MaterialTheme.typography.labelLarge,
 )
 
 @Composable

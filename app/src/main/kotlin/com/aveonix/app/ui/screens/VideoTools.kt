@@ -46,7 +46,7 @@ internal enum class Sheet(val label: String, val icon: ImageVector, val tint: Co
 
 /** The jobs a tool panel cannot do by itself, because they need a picker, the player or a worker. */
 internal class Actions(
-    val addMusic: () -> Unit, val record: () -> Unit, val addPicture: () -> Unit, val reverse: (Clip) -> Unit,
+    val addMusic: () -> Unit, val addPicture: () -> Unit, val reverse: (Clip) -> Unit,
     val freeze: () -> Unit, val extract: (Clip) -> Unit, val savePicture: () -> Unit, val move: (Clip, Boolean) -> Unit,
     val addTitle: (String, Boolean) -> Unit, val type: (Long) -> Unit,
 )
@@ -128,7 +128,7 @@ internal fun ColumnScope.ToolPanel(sheet: Sheet, editor: VideoEditorState, pictu
             Pills { listOf(0.25f, 0.5f, 1f, 1.5f, 2f, 4f).forEach { Pill("$it×", clip.speed == it) { editor.change(clip.copy(speed = it)) } } }
         }
         Sheet.SOUND -> {
-            Drag(editor, "Clip ${(clip.volume * 100).roundToInt()}%", clip.volume, 0f..2f) { editor.live(clip.copy(volume = it)) }
+            Drag(editor, "Clip volume", clip.volume, 0f..2f) { editor.live(clip.copy(volume = it)) }
             Pills {
                 Pill("Mute", clip.volume == 0f) { editor.change(clip.copy(volume = if (clip.volume == 0f) 1f else 0f)) }
                 Pill("Mute all") { editor.change(project.copy(clips = project.clips.map { it.copy(volume = 0f) })) }
@@ -139,12 +139,11 @@ internal fun ColumnScope.ToolPanel(sheet: Sheet, editor: VideoEditorState, pictu
         Sheet.AUDIO -> {
             Pills {
                 Pill("Add music", true, icon = Glyphs.Audio) { act.addMusic() }
-                Pill("Record voice", icon = Glyphs.Volume) { act.record() }
                 if (track != null) Pill("Remove", icon = Glyphs.Trash) { editor.change(project.copy(tracks = project.tracks - track)); editor.select() }
             }
             if (track == null) Hint("Tap a sound on the timeline to trim, move and fade it") else {
                 Text(File(track.path).name, color = Color.White, maxLines = 1)
-                Drag(editor, "Volume ${(track.volume * 100).roundToInt()}%", track.volume, 0f..2f) { editor.live(track.copy(volume = it)) }
+                Drag(editor, "Volume", track.volume, 0f..2f) { editor.live(track.copy(volume = it)) }
                 Drag(editor, "Starts in file ${"%.1f".format(track.from / 1000f)}s", track.from.toFloat(), 0f..(track.to - 500).coerceAtLeast(1).toFloat()) { editor.live(track.copy(from = it.toLong())) }
                 Drag(editor, "Ends in file ${"%.1f".format(track.to / 1000f)}s", track.to.toFloat(), (track.from + 500).coerceAtMost(track.length).toFloat()..track.length.toFloat()) { editor.live(track.copy(to = it.toLong())) }
                 Drag(editor, "Fade in ${"%.1f".format(track.fadeIn / 1000f)}s", track.fadeIn.toFloat(), 0f..5000f) { editor.live(track.copy(fadeIn = it.toInt())) }
@@ -174,7 +173,7 @@ internal fun ColumnScope.ToolPanel(sheet: Sheet, editor: VideoEditorState, pictu
                     Pill("Delete", icon = Glyphs.Trash) { editor.change(project.copy(titles = project.titles - title)); editor.select() }
                 }
                 Pills { Anim.entries.filter { words || it != Anim.TYPE }.forEach { a -> Pill(a.label, title.anim == a) { editor.change(title.copy(anim = a)) } } }
-                Drag(editor, "Opacity ${(title.alpha * 100).roundToInt()}", title.alpha, 0.1f..1f) { editor.live(title.copy(alpha = it)) }
+                Drag(editor, "Opacity", title.alpha, 0.1f..1f) { editor.live(title.copy(alpha = it)) }
                 if (words) {
                     Dots(title.colour) { editor.change(title.copy(colour = it)) }
                     Pills { TextStyle.entries.forEach { s -> Pill(s.label, title.style == s) { editor.change(title.copy(style = s)) } } }
@@ -183,7 +182,7 @@ internal fun ColumnScope.ToolPanel(sheet: Sheet, editor: VideoEditorState, pictu
             }
         }
         Sheet.FILTERS -> {
-            if (clip.look != Look.NONE) Drag(editor, "Strength ${(clip.strength * 100).roundToInt()}", clip.strength, 0f..1f) { editor.live(clip.copy(strength = it)) }
+            if (clip.look != Look.NONE) Drag(editor, "Strength", clip.strength, 0f..1f) { editor.live(clip.copy(strength = it)) }
             Pills {
                 Look.entries.forEach { look ->
                     Column(Modifier.clickable { editor.change(clip.copy(look = look, strength = 1f)) }, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -202,14 +201,14 @@ internal fun ColumnScope.ToolPanel(sheet: Sheet, editor: VideoEditorState, pictu
         Sheet.ADJUST -> {
             var param by remember { mutableStateOf(Param.EXPOSURE) }
             val value = clip.values[param] ?: 0f
-            Drag(editor, "${param.label} ${(value * 100).roundToInt()}", value, param.low..param.high) {
+            Drag(editor, param.label, value, param.low..param.high) {
                 editor.live(clip.copy(values = if (it == 0f) clip.values - param else clip.values + (param to it)))
             }
             Pills { Param.entries.filter { it != Param.VIGNETTE && it != Param.GRAIN }.forEach { Pill(it.label, param == it, it in clip.values) { param = it } } }
-            Pills { Pill("Clear adjustments") { editor.change(clip.copy(values = emptyMap())) } }
+            Pills { Pill("Clear ${param.label.lowercase()}", icon = Glyphs.Close) { editor.change(clip.copy(values = clip.values - param)) } }
         }
         Sheet.EFFECTS -> {
-            Drag(editor, "Vignette ${(project.vignette * 100).roundToInt()}", project.vignette, 0f..1f) { editor.project = editor.project.copy(vignette = it) }
+            Drag(editor, "Vignette", project.vignette, 0f..1f) { editor.project = editor.project.copy(vignette = it) }
             Pills {
                 Pill("Film grain", project.grain) { editor.change(project.copy(grain = !project.grain)) }
                 Pill("Cinema bars", project.bars) { editor.change(project.copy(bars = !project.bars)) }

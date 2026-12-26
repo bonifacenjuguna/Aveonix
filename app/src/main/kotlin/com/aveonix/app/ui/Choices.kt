@@ -1,9 +1,14 @@
 package com.aveonix.app.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import android.content.Context
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -12,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
-import com.aveonix.app.ui.icons.Glyphs
 
 /** A number that is still there after leaving the screen or closing the app. */
 @Composable
@@ -34,21 +38,19 @@ fun rememberChoice(key: String, default: Int): MutableState<Int> {
     }
 }
 
-/** The chosen one is filled and ticked, so it can't be missed on any theme. */
+/** A pill. The chosen one is filled, and the words never wrap. */
 @Composable
-fun Pick(chosen: Boolean, label: String, click: () -> Unit) {
+fun Pick(chosen: Boolean, label: String, icon: ImageVector? = null, click: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    FilterChip(
-        selected = chosen,
-        onClick = click,
-        label = { Text(label) },
-        leadingIcon = if (chosen) {
-            { Icon(Glyphs.Check, null, Modifier.size(16.dp)) }
-        } else null,
-        colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = colors.primary,
-            selectedLabelColor = colors.onPrimary,
-            selectedLeadingIconColor = colors.onPrimary,
-        ),
-    )
+    val ink = if (chosen) colors.onPrimary else colors.onSurface
+    Row(
+        Modifier.padding(vertical = 3.dp).clip(CircleShape)
+            .background(if (chosen) colors.primary else colors.onSurface.copy(alpha = 0.08f))
+            .selectable(chosen, role = Role.Tab, onClick = click)
+            .heightIn(min = 36.dp).padding(horizontal = 14.dp),
+        Arrangement.Center, Alignment.CenterVertically,
+    ) {
+        if (icon != null) Icon(icon, null, Modifier.padding(end = 6.dp).size(16.dp), tint = ink)
+        Text(label, color = ink, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge)
+    }
 }

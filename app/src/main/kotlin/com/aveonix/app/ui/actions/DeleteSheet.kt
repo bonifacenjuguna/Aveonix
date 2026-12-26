@@ -93,7 +93,7 @@ fun DeleteSheet(model: AveonixViewModel) {
                         !model.trashOn,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        FilledTonalButton(model::keepAfterAll, Modifier.weight(1f).height(54.dp)) {
+                        FilledTonalButton(model::keepAfterAll, Modifier.weight(1f).height(48.dp)) {
                             Text(stringResource(R.string.action_cancel))
                         }
                         HoldButton(stringResource(R.string.delete_hold), Modifier.weight(1.4f), model::delete)
@@ -114,7 +114,7 @@ fun HoldButton(label: String, modifier: Modifier, onDone: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Box(
         modifier
-            .heightIn(min = 54.dp)
+            .heightIn(min = 48.dp)
             .clip(CircleShape)
             .background(colors.errorContainer)
             .drawBehind { drawRect(colors.error, size = Size(size.width * fill.value, size.height)) }

@@ -295,11 +295,10 @@ private fun SelectionHeader(model: AveonixViewModel) {
         IconButton(onClick = model::clearSelection) {
             Icon(Glyphs.Close, contentDescription = stringResource(R.string.action_cancel))
         }
-        Text(
-            pluralStringResource(R.plurals.selected_count, count, count),
-            style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.weight(1f).padding(start = 8.dp),
-        )
+        Column(Modifier.weight(1f).padding(start = 8.dp)) {
+            Text(pluralStringResource(R.plurals.selected_count, count, count), style = MaterialTheme.typography.titleLarge, maxLines = 1)
+            Text(com.aveonix.app.ui.selectedSize(model.selection.toSet()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+        }
         IconButton(onClick = model::selectAll) {
             Icon(Glyphs.SelectAll, contentDescription = stringResource(R.string.action_select_all))
         }

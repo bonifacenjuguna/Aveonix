@@ -39,8 +39,6 @@ tasks.register("projectChecks") {
             "android.permission.USE_BIOMETRIC",
             "android.permission.WRITE_EXTERNAL_STORAGE",
             "android.permission.QUERY_ALL_PACKAGES",
-            // Voiceover in the video editor; asked for only when Record is tapped.
-            "android.permission.RECORD_AUDIO",
             "android.permission.PACKAGE_USAGE_STATS",
             "android.permission.REQUEST_DELETE_PACKAGES",
             "android.permission.REQUEST_INSTALL_PACKAGES",

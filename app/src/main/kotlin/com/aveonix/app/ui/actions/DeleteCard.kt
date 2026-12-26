@@ -1,10 +1,10 @@
 package com.aveonix.app.ui.actions
 
+import androidx.compose.ui.text.style.TextAlign
 import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -15,8 +15,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aveonix.app.R
 import com.aveonix.app.ui.icons.Glyphs
-import com.aveonix.core.FileKind
-import com.aveonix.core.FileKinds
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -33,32 +31,26 @@ fun DeleteSummary(title: String, paths: List<String>, note: String, warning: Boo
             paths.sumOf { path -> File(path).walkTopDown().onEach { ensureActive() }.filter { it.isFile }.sumOf { it.length() } }
         }
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(48.dp).background(colors.errorContainer, CircleShape), Alignment.Center) {
-            Icon(Glyphs.Trash, null, Modifier.size(22.dp), tint = colors.onErrorContainer)
-        }
-        Column(Modifier.weight(1f).padding(start = 14.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(
-                bytes?.let { Formatter.formatFileSize(context, it) } ?: "…",
-                style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
-            )
-        }
-    }
-    Column(
-        Modifier.fillMaxWidth().background(colors.surfaceContainerLow, RoundedCornerShape(18.dp)).padding(horizontal = 14.dp, vertical = 6.dp),
-    ) {
-        paths.take(3).forEach { path ->
-            val file = File(path)
-            Row(Modifier.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Glyphs.of(if (file.isDirectory) FileKind.FOLDER else FileKinds.of(file.name)), null, Modifier.size(20.dp))
-                Text(file.name, Modifier.padding(start = 12.dp), maxLines = 1, overflow = TextOverflow.MiddleEllipsis, style = MaterialTheme.typography.bodyMedium)
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.size(52.dp).background(colors.error.copy(alpha = 0.18f), CircleShape), Alignment.Center) {
+            Box(Modifier.size(38.dp).background(colors.errorContainer, CircleShape), Alignment.Center) {
+                Icon(Glyphs.Trash, null, Modifier.size(20.dp), tint = colors.onErrorContainer)
             }
         }
-        if (paths.size > 3) Text(
-            stringResource(R.string.and_more, paths.size - 3),
-            Modifier.padding(start = 32.dp, bottom = 6.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
-        )
+        Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        // One line says what goes; the size sits with it.
+        val first = File(paths.firstOrNull().orEmpty()).name
+        val rest = if (paths.size > 1) " " + stringResource(R.string.and_more, paths.size - 1) else ""
+        Row(
+            Modifier.background(colors.onSurface.copy(alpha = 0.07f), CircleShape).padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(first, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.MiddleEllipsis, style = MaterialTheme.typography.labelMedium)
+            Text(
+                rest + "  " + (bytes?.let { Formatter.formatFileSize(context, it) } ?: "…"),
+                maxLines = 1, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant,
+            )
+        }
+        Text(note, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, color = if (warning) colors.onSurface else colors.onSurfaceVariant)
     }
-    Text(note, style = MaterialTheme.typography.bodySmall, color = if (warning) colors.onSurface else colors.onSurfaceVariant)
 }

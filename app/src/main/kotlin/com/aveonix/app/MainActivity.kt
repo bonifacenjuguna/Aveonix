@@ -1,5 +1,7 @@
 package com.aveonix.app
 
+import android.net.Uri
+import androidx.core.content.IntentCompat
 import android.content.Intent
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
@@ -30,6 +32,12 @@ class MainActivity : ComponentActivity() {
     private fun receive(intent: Intent?) {
         Shortcuts.from(intent)?.let { model.shortcut = it }
         if (intent?.action == Intent.ACTION_VIEW) model.incoming = intent.data
+        if (intent?.action == Intent.ACTION_SEND) {
+            model.shared = listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+        }
+        if (intent?.action == Intent.ACTION_SEND_MULTIPLE) {
+            model.shared = IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+        }
         if (intent?.action == PlaybackService.OPEN_PLAYER) Player.get(this).let { if (it.current != null) it.openRequest = true }
     }
 

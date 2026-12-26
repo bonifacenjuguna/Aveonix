@@ -75,7 +75,7 @@ fun LockGate(model: AveonixViewModel) {
                         .background(colors.surfaceContainerHigh).padding(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    FilledTonalIconButton({ model.player.toggle() }) {
+                    FilledTonalIconButton({ model.player.toggle() }, Modifier.size(36.dp)) {
                         Icon(
                             if (model.player.playing) Glyphs.Pause else Glyphs.Play,
                             stringResource(if (model.player.playing) R.string.pause else R.string.play),

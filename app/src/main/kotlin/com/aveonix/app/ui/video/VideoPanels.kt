@@ -1,5 +1,6 @@
 package com.aveonix.app.ui.video
 
+import com.aveonix.app.ui.RulerBar
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.text.font.FontWeight
 import com.aveonix.app.ui.Pick
@@ -53,12 +54,14 @@ fun BoxScope.VideoPanel(model: AveonixViewModel, panel: Panel, texture: TextureV
     BoxWithConstraints(Modifier.matchParentSize()) {
         val sideways = maxWidth > maxHeight
         Surface(
-            modifier = if (sideways) Modifier.align(Alignment.CenterEnd).width(280.dp).fillMaxHeight()
+            modifier = if (sideways) Modifier.align(Alignment.CenterEnd).width(320.dp).fillMaxHeight()
             else Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = maxHeight * 0.5f),
             shape = if (sideways) RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp) else RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f),
+            color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.96f),
         ) {
-            Column(Modifier.safeDrawingPadding().padding(horizontal = 16.dp)) {
+            // Only the edges the panel touches: the far side's camera inset left a blank strip.
+            val edges = if (sideways) WindowInsetsSides.End + WindowInsetsSides.Vertical else WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal
+            Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(edges)).padding(horizontal = 14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         stringResource(
@@ -90,7 +93,7 @@ fun BoxScope.VideoPanel(model: AveonixViewModel, panel: Panel, texture: TextureV
                     }
                     Panel.DISPLAY -> Scroll { Display(model) }
                     Panel.QUEUE -> Queue(model)
-                    Panel.SOUND -> SoundControls(model, withSpeed = false)
+                    Panel.SOUND -> SoundControls(model, withSpeed = false, padding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp))
                     else -> Scroll { More(model, texture, close) }
                 }
             }
@@ -156,7 +159,7 @@ private fun Subtitles(model: AveonixViewModel) {
         TextButton({ video.delay = 0 }) { Text(stringResource(R.string.reset)) }
     }
     Text(stringResource(R.string.text_size))
-    Slider(video.textSize.toFloat(), { video.style(it.roundToInt(), video.textBack) }, valueRange = 12f..32f)
+    RulerBar(video.textSize.toFloat(), { video.style(it.roundToInt(), video.textBack) }, valueRange = 12f..32f)
     Toggle(R.string.text_background, video.textBack) { video.style(video.textSize, it) }
 }
 
@@ -165,11 +168,11 @@ private fun Display(model: AveonixViewModel) {
     val video = model.video
     Frame.entries.forEach { Choice(stringResource(it.label), it == video.frame) { video.chooseFrame(it) } }
     Text("${stringResource(R.string.zoom)}  ${(video.zoom * 100).roundToInt()}%")
-    Slider(video.zoom, { video.zoom = it }, valueRange = 0.5f..4f)
+    RulerBar(video.zoom, { video.zoom = it }, valueRange = 0.5f..4f)
     Text(stringResource(R.string.position_across))
-    Slider(video.panX, { video.panX = it }, valueRange = -1f..1f)
+    RulerBar(video.panX, { video.panX = it }, valueRange = -1f..1f)
     Text(stringResource(R.string.position_down))
-    Slider(video.panY, { video.panY = it }, valueRange = -1f..1f)
+    RulerBar(video.panY, { video.panY = it }, valueRange = -1f..1f)
     Row {
         TextButton({ video.turn = (video.turn + 90) % 360 }) { Text(stringResource(R.string.rotate_picture)) }
         TextButton({ video.resetPosition(); video.turn = 0; video.chooseFrame(Frame.FIT) }) { Text(stringResource(R.string.reset)) }
@@ -206,6 +209,12 @@ private fun More(model: AveonixViewModel, texture: TextureView?, close: () -> Un
         video.loopEnd >= 0, Glyphs.RepeatOne,
     ) { video.markLoop() }
     Choice(if (video.sleepMinutes == 0) stringResource(R.string.sleep) else "${stringResource(R.string.sleep)}: ${video.sleepMinutes}m", video.sleepMinutes > 0, Glyphs.Moon) { video.nextSleep() }
+    Choice(stringResource(R.string.open_in_editor), false, Glyphs.Edit) {
+        // The editor lives in the main window, so bring that forward.
+        video.close()
+        model.videoEdit = path
+        com.aveonix.app.PlayerActivity.sendAppFront(context)
+    }
     Choice(stringResource(R.string.play_as_audio), false, Glyphs.Audio) {
         val entry = video.current ?: return@Choice
         val at = video.position
@@ -246,7 +255,7 @@ private fun saveFrame(context: Context, picture: Bitmap): Boolean = runCatching 
 @Composable
 fun SpeedPicker(speed: Float, options: List<Float>, range: ClosedFloatingPointRange<Float>, set: (Float) -> Unit) {
     Text("${speed}x", style = MaterialTheme.typography.titleLarge)
-    Slider(speed, { set((it * 20).roundToInt() / 20f) }, valueRange = range)
+    RulerBar(speed, { set((it * 20).roundToInt() / 20f) }, valueRange = range)
     options.chunked(3).forEach { line ->
         Row(Modifier.fillMaxWidth()) {
             line.forEach {

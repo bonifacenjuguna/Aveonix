@@ -1,6 +1,10 @@
 package com.aveonix.app.ui.actions
 
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.height
+import com.aveonix.app.ui.icons.Glyphs
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.foundation.background
@@ -18,7 +22,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -71,20 +74,27 @@ fun CarryDock(
                 .onGloballyPositioned { onPlaced(it.boundsInRoot()) }
                 .shadow(12.dp, shape, clip = false)
                 .background(colors.surfaceContainerHigh, shape)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Stack(carry.paths.size, onDrag, onRelease)
                 val title = if (carry.move) R.plurals.carry_move else R.plurals.carry_copy
                 Text(
                     pluralStringResource(title, carry.paths.size, carry.paths.size),
-                    Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleSmall,
+                    Modifier.weight(1f).padding(start = 10.dp), style = MaterialTheme.typography.titleSmall,
                 )
-                TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) }
+                IconButton(onClick = onCancel) { Icon(Glyphs.Close, stringResource(R.string.action_cancel), Modifier.size(20.dp)) }
             }
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onNewFolder, Modifier.weight(1f)) { Text(stringResource(R.string.new_folder)) }
-                Button(onClick = onDrop, Modifier.weight(1f)) { Text(stringResource(R.string.action_drop)) }
+                FilledTonalButton(onClick = onNewFolder, Modifier.weight(1f).height(44.dp)) {
+                    Icon(Glyphs.Plus, null, Modifier.padding(end = 6.dp).size(18.dp))
+                    Text(stringResource(R.string.new_folder), maxLines = 1)
+                }
+                Button(onClick = onDrop, Modifier.weight(1f).height(44.dp)) {
+                    Icon(if (carry.move) Glyphs.Move else Glyphs.Copy, null, Modifier.padding(end = 6.dp).size(18.dp))
+                    Text(stringResource(R.string.action_drop), maxLines = 1)
+                }
             }
         }
     }
@@ -107,7 +117,7 @@ private fun Stack(count: Int, onDrag: (Offset) -> Unit, onRelease: () -> Unit) {
 
     Box(
         Modifier
-            .size(56.dp)
+            .size(46.dp)
             .onGloballyPositioned { home = it }
             .pointerInput(Unit) {
                 detectDragGestures(
@@ -133,7 +143,7 @@ private fun Stack(count: Int, onDrag: (Offset) -> Unit, onRelease: () -> Unit) {
             for (index in minOf(count, 3) - 1 downTo 0) {
                 Box(
                     Modifier
-                        .size(width = 46.dp, height = 58.dp)
+                        .size(width = 34.dp, height = 42.dp)
                         .graphicsLayer {
                             rotationZ = index * 11f
                             alpha = 1f - index * 0.25f
@@ -141,7 +151,7 @@ private fun Stack(count: Int, onDrag: (Offset) -> Unit, onRelease: () -> Unit) {
                         .background(colors.primary, RoundedCornerShape(12.dp)),
                 )
             }
-            Text("$count", style = MaterialTheme.typography.titleLarge, color = colors.onPrimary)
+            Text("$count", style = MaterialTheme.typography.titleMedium, color = colors.onPrimary)
         }
     }
 }

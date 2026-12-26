@@ -4,6 +4,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow 
 
 ## [Unreleased]
 
+- "Not now" on first launch; a floating prompt on Home asks for file access later.
+- About shows what is allowed, with a way to revoke it in Android settings.
+- Apps tile no longer says "Set up inside"; its request is a flat line at the top.
+- The original logo is back.
+- Volume pill stays still from 0 to 200%, and turns green above 100%.
+- Extra volume starts full (now +8 dB at most) with a little bass.
+- Smaller play buttons in players, editors, vault and lock screen.
+- Photo editor: the eye moved onto the picture, so Export fits.
+- Equalizer: larger text, no empty space under it in the video player.
+- New player bar and editor ruler with percentages; volume swipe goes to 200%.
+- Video player: swipe changes video, Open in editor, tidier side panels.
+- Voice recording and the microphone permission are removed.
+- Aveonix appears in the Share sheet and can save or open what is sent to it.
+- Redesigned tick box, scroll handle, copy and delete cards, storage circle, Tools, About.
+- Category pages no longer flash "nothing yet"; search fields open the keyboard.
 - Tapping a file always opens it inside Aveonix; other apps only through Open with or Share.
 - Slimmer file view with a ⋮ menu, tap for full screen and a drag handle.
 - Sorting by size groups files under size headings.

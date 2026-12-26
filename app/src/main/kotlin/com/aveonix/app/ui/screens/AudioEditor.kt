@@ -1,5 +1,6 @@
 package com.aveonix.app.ui.screens
 
+import com.aveonix.app.ui.RulerBar
 import com.aveonix.app.ui.fastScroll
 import androidx.compose.foundation.lazy.rememberLazyListState
 import android.media.MediaMetadataRetriever
@@ -313,18 +314,8 @@ private fun AudioEditor(model: AveonixViewModel, file: File, close: () -> Unit, 
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ if (progress != null) confirm = true else close() }) { Icon(Glyphs.Close, "Close", tint = Color.White) }
             Text("Audio editor", Modifier.weight(1f).padding(start = 8.dp), color = Color.White, style = MaterialTheme.typography.titleLarge)
-            Button(
-                { if (progress != null) confirm = true else { stop(); message = null; exporting = true } },
-                enabled = length != null,
-                colors = ButtonDefaults.buttonColors(Accent, Color.White, Color(0xFF2A2A30), Grey),
-                modifier = Modifier.padding(end = 8.dp).size(width = 98.dp, height = 52.dp),
-                contentPadding = PaddingValues(0.dp),
-            ) {
-                Icon(Glyphs.Save, "Save a copy", Modifier.size(20.dp))
-                Column(Modifier.padding(start = 8.dp)) {
-                    Text(if (progress != null) "Cancel" else "Save", fontSize = 16.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold)
-                    Text(if (progress != null) "saving" else "a copy", fontSize = 11.sp, lineHeight = 12.sp)
-                }
+            ExportButton(enabled = length != null, label = if (progress != null) "Cancel" else "Export") {
+                if (progress != null) confirm = true else { stop(); message = null; exporting = true }
             }
         }
         val total = length
@@ -381,9 +372,9 @@ private fun AudioEditor(model: AveonixViewModel, file: File, close: () -> Unit, 
             }
             Text("Keeping ${clock(end - start)} of ${clock(total)} · saves as ${clock(((end - start) / fx.speed).toLong())}", Modifier.padding(top = 8.dp), color = Grey)
             Box(
-                Modifier.padding(vertical = 12.dp).size(68.dp).clip(CircleShape).background(Accent).clickable(enabled = progress == null) { toggle() },
+                Modifier.padding(vertical = 12.dp).size(54.dp).clip(CircleShape).background(Accent).clickable(enabled = progress == null) { toggle() },
                 Alignment.Center,
-            ) { Icon(if (playing) Glyphs.Pause else Glyphs.Play, if (playing) "Pause" else "Play", Modifier.size(28.dp), tint = Color.White) }
+            ) { Icon(if (playing) Glyphs.Pause else Glyphs.Play, if (playing) "Pause" else "Play", Modifier.size(22.dp), tint = Color.White) }
             progress?.let {
                 LinearProgressIndicator({ it }, Modifier.fillMaxWidth(), color = Accent)
                 Text("Working…", color = Grey)
@@ -427,7 +418,7 @@ private fun AudioEditor(model: AveonixViewModel, file: File, close: () -> Unit, 
                     ).forEach { (name, preset) -> Chip(name, Glyphs.Wand, fx == preset) { set(preset) } }
                 }
                 2 -> {
-                    Level("Volume ${(fx.volume * 100).toInt()}%", fx.volume, 0.1f..2f) { set(fx.copy(volume = it)) }
+                    Level("Volume", fx.volume, 0.1f..2f) { set(fx.copy(volume = it)) }
                     Level("Fade in ${"%.1f".format(fx.fadeIn)}s", fx.fadeIn, 0f..10f) { set(fx.copy(fadeIn = it)) }
                     Level("Fade out ${"%.1f".format(fx.fadeOut)}s", fx.fadeOut, 0f..10f) { set(fx.copy(fadeOut = it)) }
                 }
@@ -437,7 +428,7 @@ private fun AudioEditor(model: AveonixViewModel, file: File, close: () -> Unit, 
                     Level("Treble ${fx.treble.toInt()} dB", fx.treble, -12f..12f) { set(fx.copy(treble = it)) }
                 }
                 else -> {
-                    Level("Echo ${(fx.echo * 100).toInt()}%", fx.echo, 0f..0.8f) { set(fx.copy(echo = it)) }
+                    Level("Echo", fx.echo, 0f..0.8f) { set(fx.copy(echo = it)) }
                     Chips {
                         Chip("Reduce vocals", Glyphs.Audio, fx.karaoke) { set(fx.copy(karaoke = !fx.karaoke)) }
                         Chip("8D spin", Glyphs.Rotate, fx.spin) { set(fx.copy(spin = !fx.spin)) }
@@ -469,12 +460,12 @@ private fun Chips(content: @Composable RowScope.() -> Unit) {
 
 @Composable
 private fun Chip(label: String, icon: ImageVector, on: Boolean = false, tap: () -> Unit) {
-    Column(
-        Modifier.clip(RoundedCornerShape(14.dp)).background(if (on) Accent else Quiet).clickable(onClick = tap).padding(10.dp, 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Row(
+        Modifier.clip(CircleShape).background(if (on) Accent else Quiet).clickable(onClick = tap).padding(14.dp, 9.dp),
+        Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
     ) {
-        Icon(icon, null, Modifier.size(22.dp), tint = Color.White)
-        Text(label, color = Color.White, style = MaterialTheme.typography.labelMedium)
+        Icon(icon, null, Modifier.size(18.dp), tint = Color.White)
+        Text(label, color = Color.White, style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -494,8 +485,8 @@ private fun Nudge(label: String, ms: Long, less: () -> Unit, more: () -> Unit) {
 @Composable
 private fun Level(label: String, value: Float, range: ClosedFloatingPointRange<Float>, change: (Float) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.width(112.dp), color = Color.White, style = MaterialTheme.typography.labelMedium)
-        Slider(value, change, Modifier.weight(1f), valueRange = range)
+        Text(label, Modifier.width(96.dp), color = Color.White, style = MaterialTheme.typography.labelMedium)
+        RulerBar(value, change, Modifier.weight(1f), range, ink = Color.White)
     }
 }
 

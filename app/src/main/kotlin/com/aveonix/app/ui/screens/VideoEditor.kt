@@ -9,9 +9,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import android.os.Build
-import android.media.MediaRecorder
 import android.graphics.BitmapFactory
-import android.Manifest
 import android.media.MediaMetadataRetriever
 import android.media.MediaScannerConnection
 import android.view.TextureView
@@ -69,7 +67,6 @@ private val Accent = VideoBlue
 private val Ink = Color(0xFF0B0B10)
 private val Panel = Color(0xFF15151D)
 private val Grey = Color(0xFF8A8A92)
-private val Glow = Brush.horizontalGradient(listOf(Color(0xFF7C5CFF), Color(0xFF3B82F6), Color(0xFF22D3EE)))
 
 private fun stamp(ms: Long) = "%d:%02d.%d".format(ms / 60_000, ms / 1000 % 60, ms / 100 % 10)
 
@@ -109,7 +106,6 @@ private fun VideoEditor(model: AveonixViewModel, path: String, close: () -> Unit
     val player = remember { ExoPlayer.Builder(context).build() }
     var busy by remember { mutableStateOf("") }
     var big by remember { mutableStateOf(false) }
-    var recording by remember { mutableStateOf<Recording?>(null) }
     val old = remember { mutableStateMapOf<Long, Bitmap>() }
     val images = remember { mutableStateMapOf<String, Bitmap>() }
     val project = editor.project
@@ -188,7 +184,7 @@ private fun VideoEditor(model: AveonixViewModel, path: String, close: () -> Unit
     fun tune() {
         val c = editor.project.clips.getOrNull(player.currentMediaItemIndex) ?: return
         player.setPlaybackSpeed(c.speed)
-        player.volume = if (recording != null) 0f else c.volume.coerceAtMost(1f)
+        player.volume = c.volume.coerceAtMost(1f)
     }
     fun seek(time: Long) {
         val p = editor.project
@@ -235,7 +231,7 @@ private fun VideoEditor(model: AveonixViewModel, path: String, close: () -> Unit
         val time = editor.playhead
         p.tracks.forEach { t ->
             val voice = songs[t.id]?.second ?: return@forEach
-            val inside = editor.playing && recording == null && time >= t.start && time < t.end(p.duration)
+            val inside = editor.playing && time >= t.start && time < t.end(p.duration)
             if (!inside) voice.pause() else {
                 val at = t.from + (time - t.start) % t.part
                 voice.volume = t.gain(time, p.duration).coerceAtMost(1f)
@@ -244,26 +240,9 @@ private fun VideoEditor(model: AveonixViewModel, path: String, close: () -> Unit
             }
         }
     }
-    fun finishRecording() {
-        val now = recording ?: return
-        recording = null
-        val ok = runCatching { now.recorder.stop() }.isSuccess
-        now.recorder.release()
-        val length = if (ok) soundLength(now.file.path) else 0L
-        if (length < 600) {
-            now.file.delete()
-            message = "That recording was too short"
-        } else {
-            val track = Track(editor.newId(), now.file.path, length, now.start, volume = 1f, fadeOut = 0, loop = false, voice = true)
-            editor.change(editor.project.copy(tracks = editor.project.tracks + track))
-            editor.select(track = track.id)
-        }
-        tune()
-    }
     DisposableEffect(Unit) {
         onDispose {
             songs.values.forEach { it.second.release() }
-            recording?.let { runCatching { it.recorder.stop() }; it.recorder.release() }
         }
     }
     LaunchedEffect(editor.playhead, editor.playing) { if (!editor.playing && loaded == cuts) seek(editor.playhead) }
@@ -271,7 +250,6 @@ private fun VideoEditor(model: AveonixViewModel, path: String, close: () -> Unit
         if (!editor.playing) {
             player.pause()
             sing()
-            finishRecording()
             return@LaunchedEffect
         }
         if (editor.playhead >= editor.project.duration - 50) editor.playhead = 0
@@ -410,36 +388,8 @@ private fun VideoEditor(model: AveonixViewModel, path: String, close: () -> Unit
             }
         }
     }
-    fun record() {
-        editor.playing = false
-        val file = File(madeFolder(context), "voice-${System.nanoTime()}.m4a")
-        @Suppress("DEPRECATION")
-        val recorder = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(context) else MediaRecorder()
-        runCatching {
-            recorder.setAudioSource(MediaRecorder.AudioSource.MIC)
-            recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-            recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-            recorder.setAudioSamplingRate(44_100)
-            recorder.setAudioEncodingBitRate(128_000)
-            recorder.setOutputFile(file.path)
-            recorder.prepare()
-            recorder.start()
-        }.onSuccess {
-            if (editor.playhead >= editor.project.duration - 50) editor.playhead = 0
-            recording = Recording(recorder, file, editor.playhead)
-            editor.playing = true
-        }.onFailure {
-            recorder.release()
-            message = "The microphone is not available"
-        }
-    }
-    val microphone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
-        if (allowed) record() else message = "Recording needs the microphone permission"
-    }
-
     val actions = Actions(
         addMusic = { adding = "music" },
-        record = { microphone.launch(Manifest.permission.RECORD_AUDIO) },
         addPicture = { addPicture.launch("image/*") },
         reverse = { c ->
             val origin = c.origin
@@ -536,15 +486,7 @@ private fun VideoEditor(model: AveonixViewModel, path: String, close: () -> Unit
             IconButton({ editor.undo() }, enabled = editor.past.isNotEmpty()) { Icon(Glyphs.Undo, "Undo", tint = if (editor.past.isEmpty()) Grey else Color.White) }
             IconButton({ editor.redo() }, enabled = editor.future.isNotEmpty()) { Icon(Glyphs.Redo, "Redo", tint = if (editor.future.isEmpty()) Grey else Color.White) }
             Spacer(Modifier.weight(1f))
-            Row(
-                Modifier.padding(end = 8.dp).clip(CircleShape).background(Glow)
-                    .clickable(enabled = ready && progress == null) { editor.playing = false; exporting = true }
-                    .padding(horizontal = 18.dp, vertical = 10.dp),
-                Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
-            ) {
-                Icon(Glyphs.Save, null, Modifier.size(18.dp), tint = Color.White)
-                Text("Export", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            }
+            ExportButton(enabled = ready && progress == null) { editor.playing = false; exporting = true }
         }
         if (!ready) {
             Box(Modifier.fillMaxSize(), Alignment.Center) {
@@ -565,17 +507,11 @@ private fun VideoEditor(model: AveonixViewModel, path: String, close: () -> Unit
                 }
             }
             message?.let { Text(it, Modifier.fillMaxWidth().clickable { message = null }.padding(horizontal = 16.dp, vertical = 4.dp), color = Color.White) }
-            if (recording != null) Text(
-                "● Recording · tap to stop",
-                Modifier.align(Alignment.CenterHorizontally).clip(CircleShape).background(Color(0xFFE5484D))
-                    .clickable { editor.playing = false }.padding(horizontal = 18.dp, vertical = 8.dp),
-                color = Color.White,
-            )
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${stamp(editor.playhead)}\n${stamp(project.duration)}", Modifier.weight(1f).padding(start = 8.dp), color = Grey, style = MaterialTheme.typography.labelSmall)
                 IconButton({ editor.scrub(0) }) { Icon(Glyphs.Previous, "Go to the start", tint = Color.White) }
-                Box(Modifier.size(52.dp).clip(CircleShape).background(Glow).clickable { editor.playing = !editor.playing }, Alignment.Center) {
-                    Icon(if (editor.playing) Glyphs.Pause else Glyphs.Play, if (editor.playing) "Pause" else "Play", tint = Color.White)
+                Box(Modifier.size(42.dp).clip(CircleShape).background(Glow).clickable { editor.playing = !editor.playing }, Alignment.Center) {
+                    Icon(if (editor.playing) Glyphs.Pause else Glyphs.Play, if (editor.playing) "Pause" else "Play", Modifier.size(20.dp), tint = Color.White)
                 }
                 IconButton({ editor.scrub(project.duration) }) { Icon(Glyphs.NextLine, "Go to the end", tint = Color.White) }
                 Row(Modifier.weight(1f), Arrangement.End) {
@@ -601,10 +537,10 @@ private fun VideoEditor(model: AveonixViewModel, path: String, close: () -> Unit
                     Sheet.entries.forEach {
                         val on = sheet == it
                         Column(Modifier.width(66.dp).clickable { sheet = it }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(if (on) it.tint else it.tint.copy(alpha = 0.18f)), Alignment.Center) {
-                                Icon(it.icon, null, Modifier.size(20.dp), tint = if (on) Color.White else it.tint)
+                            Box(Modifier.size(46.dp, 32.dp).clip(CircleShape).background(if (on) Accent else Color.Transparent), Alignment.Center) {
+                                Icon(it.icon, null, Modifier.size(22.dp), tint = Color.White)
                             }
-                            Text(it.label, color = if (on) Color.White else Grey, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                            Text(it.label, color = if (on) Accent else Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                         }
                     }
                 }
@@ -856,12 +792,11 @@ private fun VideoStage(
     }
 }
 
-private class Recording(val recorder: MediaRecorder, val file: File, val start: Long)
 
 @Composable
 private fun RowScope.AddButton(label: String, icon: ImageVector, tap: () -> Unit) {
     Row(
-        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Panel).clickable(onClick = tap).padding(vertical = 8.dp),
+        Modifier.weight(1f).clip(CircleShape).background(Panel).clickable(onClick = tap).padding(vertical = 8.dp),
         Arrangement.Center, Alignment.CenterVertically,
     ) {
         Icon(Glyphs.Plus, null, Modifier.size(14.dp), tint = Accent)

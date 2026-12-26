@@ -130,7 +130,7 @@
     <string name="only_audio">Audio</string>
     <string name="only_docs">Documents</string>
     <string name="recent">Recent files</string>
-    <string name="details">Details and like</string>
+    <string name="details">Info</string>
     <string name="favorite">Like</string>
     <string name="nothing_yet">Nothing here yet.</string>
     <string name="show_hidden">Show hidden files</string>

@@ -26,10 +26,6 @@
     <!-- Fingerprint unlock for the app lock. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
-    <!-- Voiceover in the video editor; asked for only when Record is tapped. -->
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-feature android:name="android.hardware.microphone" android:required="false" />
-
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -66,6 +62,13 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Puts Aveonix in the Share sheet. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
             </intent-filter>
             <!-- Puts Aveonix in the "Open with" list. -->
             <intent-filter>

@@ -1,5 +1,7 @@
 package com.aveonix.app.ui.screens
 
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import com.aveonix.app.ui.fastScroll
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import android.graphics.Bitmap
@@ -35,7 +37,9 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private class ToolEntry(val group: String, val name: String, val icon: ImageVector, val open: () -> Unit)
+private class ToolEntry(val group: String, val name: String, val icon: ImageVector, val colours: List<Color> = Plain, val open: () -> Unit)
+
+private val Plain = listOf(Color(0xFFFFFFFF), Color(0xFFA9ADB8))
 
 /** A searchable grid in named groups, so that new tools only need one line each. */
 @Composable
@@ -52,9 +56,9 @@ fun ToolsScreen(model: AveonixViewModel, onMenu: () -> Unit) {
         model.storagePage = page
     }
     val tools = listOf(
-        ToolEntry("Create", "Photo editor", Glyphs.PhotoStudio) { studio = "photo" },
-        ToolEntry("Create", "Audio editor", Glyphs.AudioStudio) { studio = "audio" },
-        ToolEntry("Create", "Video editor", Glyphs.VideoStudio) { studio = "video" },
+        ToolEntry("Create", "Photo editor", Glyphs.PhotoStudio, listOf(Color(0xFFFF4D8D), Color(0xFFFF7A45), Color(0xFFFFC53D))) { studio = "photo" },
+        ToolEntry("Create", "Audio editor", Glyphs.AudioStudio, listOf(Color(0xFF059669), Color(0xFF14B8A6), Color(0xFF38BDF8))) { studio = "audio" },
+        ToolEntry("Create", "Video editor", Glyphs.VideoStudio, listOf(Color(0xFF7C5CFF), Color(0xFF3B82F6), Color(0xFF22D3EE))) { studio = "video" },
         ToolEntry("Storage", stringResource(R.string.reclaim), Glyphs.Pie) { storage(StoragePage.RECLAIM) },
         ToolEntry("Storage", stringResource(R.string.duplicates), Glyphs.Copy) { storage(StoragePage.DUPLICATES) },
         ToolEntry("Storage", stringResource(R.string.clean_up), Glyphs.Trash) { storage(StoragePage.CLEAN_UP) },
@@ -76,9 +80,9 @@ fun ToolsScreen(model: AveonixViewModel, onMenu: () -> Unit) {
                     Text(group, Modifier.padding(start = 4.dp, top = 14.dp, bottom = 6.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 }
                 items(list.size) { i ->
-                    Column(Modifier.clickable(onClick = list[i].open).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), Alignment.Center) {
-                            Icon(list[i].icon, null, Modifier.size(26.dp))
+                    Column(Modifier.clickable { if (!model.needsAccess()) list[i].open() }.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.size(56.dp).clip(CircleShape).background(Brush.linearGradient(list[i].colours)), Alignment.Center) {
+                            Icon(list[i].icon, null, Modifier.size(26.dp), tint = if (list[i].colours === Plain) Color(0xFF16171D) else Color.White)
                         }
                         Text(list[i].name, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     }

@@ -1,5 +1,8 @@
 package com.aveonix.app.ui
 
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -88,6 +91,7 @@ private fun Modifier.fastScroll(
     val floating by rememberUpdatedState(clear)
     val accent = accentBlue()
     val rest = MaterialTheme.colorScheme.onSurfaceVariant
+    val face = MaterialTheme.colorScheme.surfaceContainerHighest
     val active = moving()
     val latest by rememberUpdatedState(read)
     val go by rememberUpdatedState(jump)
@@ -104,7 +108,7 @@ private fun Modifier.fastScroll(
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             val now = latest()
-            if (shown.value < 0.3f || now.total <= now.seen + now.slack || down.position.x < size.width - 28.dp.toPx()) return@awaitEachGesture
+            if (shown.value < 0.3f || now.total <= now.seen + now.slack || down.position.x < size.width - 40.dp.toPx()) return@awaitEachGesture
             val top = 6.dp.toPx()
             val tall = 52.dp.toPx()
             val under = maxOf(now.under.toFloat(), floating.toPx())
@@ -135,16 +139,25 @@ private fun Modifier.fastScroll(
         if (alpha <= 0f || now.total <= now.seen + now.slack) return@drawWithContent
         val top = 6.dp.toPx()
         val tall = 52.dp.toPx()
-        val wide = (if (held) 9.dp else 5.dp).toPx()
+        val wide = (if (held) 34.dp else 26.dp).toPx()
         val run = size.height - maxOf(now.under.toFloat(), floating.toPx()) - top * 2 - tall
         if (run <= 0f) return@drawWithContent
         val y = top + run * (now.above / (now.total - now.seen)).coerceIn(0f, 1f)
-        val x = size.width - wide - 3.dp.toPx()
-        drawRoundRect(rest.copy(alpha = 0.14f * alpha), Offset(x, top), Size(wide, run + tall), CornerRadius(wide))
-        drawRoundRect((if (held) accent else rest).copy(alpha = 0.85f * alpha), Offset(x, y), Size(wide, tall), CornerRadius(wide))
-        for (i in -1..1) {
-            val line = y + tall / 2 + i * 5.dp.toPx()
-            drawLine(Color.White.copy(alpha = 0.8f * alpha), Offset(x + wide * 0.25f, line), Offset(x + wide * 0.75f, line), 1.dp.toPx())
+        val x = size.width - wide
+        // A tab grown out of the edge: round on the left, square against the screen.
+        val tab = Path().apply {
+            addRoundRect(
+                RoundRect(x, y, size.width, y + tall, topLeftCornerRadius = CornerRadius(tall / 2), bottomLeftCornerRadius = CornerRadius(tall / 2)),
+            )
+        }
+        drawPath(tab, if (held) accent else face, alpha)
+        val ink = (if (held) Color.Black else rest).copy(alpha = alpha)
+        val mid = x + wide * 0.55f
+        val arm = 4.5.dp.toPx()
+        for (way in listOf(-1f, 1f)) {
+            val tip = y + tall / 2 + way * 11.dp.toPx()
+            drawLine(ink, Offset(mid - arm, tip - way * arm), Offset(mid, tip), 2.dp.toPx(), StrokeCap.Round)
+            drawLine(ink, Offset(mid + arm, tip - way * arm), Offset(mid, tip), 2.dp.toPx(), StrokeCap.Round)
         }
     }
 }

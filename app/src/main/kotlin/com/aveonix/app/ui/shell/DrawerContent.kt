@@ -64,19 +64,21 @@ fun DrawerContent(model: AveonixViewModel, progress: () -> Float, onClose: () ->
             val total = remember(volume.path) { java.io.File(volume.path).totalSpace.coerceAtLeast(1L) }
             val used = (1f - volume.free.toFloat() / total).coerceIn(0f, 1f)
             fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(colors.surfaceContainerHigh)
-                    .clickable { onClose(); model.select(Tab.STORAGE) }.padding(16.dp),
+            Row(
+                Modifier.fillMaxWidth().clip(CircleShape).clickable { onClose(); model.select(Tab.STORAGE) }.padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(if (volume.removable) R.string.storage_removable else R.string.storage_internal), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                    Text("${(used * 100).toInt()}%", style = MaterialTheme.typography.titleSmall, color = colors.primary)
+                Box(Modifier.size(92.dp).border(2.dp, colors.primary.copy(alpha = 0.3f), CircleShape), Alignment.Center) {
+                    com.aveonix.app.ui.actions.LiquidOrb(used, paused = false, size = 82.dp)
+                    Text(
+                        "${(used * 100).toInt()}%",
+                        Modifier.background(colors.background.copy(alpha = 0.7f), CircleShape).padding(horizontal = 8.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
                 }
-                Box(Modifier.padding(vertical = 12.dp).fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(colors.outlineVariant)) {
-                    Box(Modifier.fillMaxWidth(used).fillMaxHeight().background(colors.primary))
-                }
-                Row {
-                    Text(stringResource(R.string.free_only, size(volume.free)), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                Column(Modifier.padding(start = 16.dp)) {
+                    Text(stringResource(if (volume.removable) R.string.storage_removable else R.string.storage_internal), style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.free_only, size(volume.free)), style = MaterialTheme.typography.bodySmall)
                     Text(size(total), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 }
             }

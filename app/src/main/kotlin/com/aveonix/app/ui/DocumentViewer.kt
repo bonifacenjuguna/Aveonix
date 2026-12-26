@@ -117,7 +117,7 @@ fun DocumentViewer(model: AveonixViewModel) {
                                     swipe = !swipe
                                     saved.edit().putBoolean("swipe", swipe).apply()
                                 })
-                                if (markdown) MenuRow(if (source) "Show preview" else "Show source", Glyphs.Eye, pick { source = !source })
+                                if (markdown) MenuRow(if (source) "Show preview" else "Show source", if (source) Glyphs.Eye else Glyphs.Code, pick { source = !source })
                                 state.action?.let { (label, act) -> MenuRow(label, Glyphs.Lock, pick(act)) }
                                 MenuRow("Details", Glyphs.Info, pick { model.details = path })
                                 // A file another app lent us is only a temporary copy here.
