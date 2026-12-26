@@ -62,6 +62,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow 
 - Editor history can be cleared one item at a time or all at once.
 - Not yet compiled or tested on a phone.
 
+## [1.50.0]
+
+- Clean up, Reclaim space and Duplicates: flat rows, no tinted blocks, shorter paths.
+- Fixed: New window opens a second window again.
+- Browse sorting no longer splits the list into headings.
+- Folders come first in Favorites, search and Trash too.
+- Set as for pictures (contact or profile photo, wallpaper).
+- The confirm tick has no word under it.
+- Messages are only as wide as their words and sit lower.
+- Fixed: the scroll handle reaches the last item.
+
 ## [1.49.0]
 
 - Home cards for recent pictures and videos show as soon as the app opens.

@@ -100,6 +100,15 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".WindowActivity"
+            android:exported="false"
+            android:documentLaunchMode="always"
+            android:enableOnBackInvokedCallback="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize"
+            tools:targetApi="33" />
+
         <activity android:name=".PickActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.GET_CONTENT" />

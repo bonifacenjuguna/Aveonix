@@ -3,7 +3,6 @@ package com.aveonix.app.ui.screens
 import com.aveonix.app.ui.fastScroll
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.aveonix.app.ui.SelectMark
-import com.aveonix.app.ui.SelectionWash
 import com.aveonix.app.ui.rememberChoice
 import android.text.format.Formatter
 import com.aveonix.core.FileKinds
@@ -398,27 +397,27 @@ private fun Results(model: AveonixViewModel, empty: String, scan: (List<File>, (
     )
     Column {
         val scroll = rememberLazyListState()
-        LazyColumn(Modifier.weight(1f).fastScroll(scroll), state = scroll, contentPadding = PaddingValues(horizontal = 20.dp)) {
+        LazyColumn(Modifier.weight(1f).fastScroll(scroll), state = scroll) {
             items(list, key = { it.item.path }) { row ->
                 row.heading?.let {
                     Text(it, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(top = 18.dp))
+                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 4.dp))
                 }
                 val on = row.item.path in picked
                 Row(
                     Modifier.fillMaxWidth().toggleable(on) { picked = if (it) picked + row.item.path else picked - row.item.path }
-                        .background(if (on) SelectionWash else Color.Transparent).padding(vertical = 8.dp),
+                        .padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
                     Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
                 ) {
                     if (FileKinds.of(File(row.item.path).name) == FileKind.IMAGE) Thumb(row.item.path)
                     Column(Modifier.weight(1f)) {
                         Text(File(row.item.path).name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(row.note, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(shortNote(row.note, model), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     Text(size(row.item.size), color = muted)
                     SelectMark(on)
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
             }
         }
         Button(
@@ -428,6 +427,12 @@ private fun Results(model: AveonixViewModel, empty: String, scan: (List<File>, (
         ) { Text(stringResource(R.string.delete_selected, picked.size)) }
     }
 }
+
+/** Storage roots by their short names, so that the telling end of a path fits. */
+private fun shortNote(note: String, model: AveonixViewModel): String =
+    model.volumes.fold(note) { text, volume ->
+        text.replace(volume.path + "/", if (volume.usb) "OTG/" else if (volume.removable) "External/" else "Internal/")
+    }
 
 /** A small look at a picture, so that it can be judged before it is ticked. */
 @Composable

@@ -27,7 +27,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** How far down a list is: items on screen, items in all, items above, and the padding under it. */
-private class Reach(val seen: Float, val total: Int, val above: Float, val under: Int, val slack: Float = 4f)
+private class Reach(val seen: Float, val total: Int, val above: Float, val under: Int, val slack: Float = 4f, val ended: Boolean = false)
+
+/** Asked of a list when the handle is at the very bottom. */
+private const val END = Float.MAX_VALUE
 
 /** A slim handle on the right edge: hold it and drag to fly through a long list. */
 fun Modifier.fastScroll(state: LazyListState, clear: Dp = 0.dp): Modifier = fastScroll(
@@ -36,9 +39,10 @@ fun Modifier.fastScroll(state: LazyListState, clear: Dp = 0.dp): Modifier = fast
         val info = state.layoutInfo
         val first = info.visibleItemsInfo.firstOrNull()
         val part = if (first == null || first.size == 0) 0f else state.firstVisibleItemScrollOffset / first.size.toFloat()
-        Reach(info.visibleItemsInfo.size.toFloat(), info.totalItemsCount, state.firstVisibleItemIndex + part, info.afterContentPadding)
+        Reach(info.visibleItemsInfo.size.toFloat(), info.totalItemsCount, state.firstVisibleItemIndex + part, info.afterContentPadding, ended = !state.canScrollForward)
     },
-    { state.scrollToItem(it.toInt()) },
+    // Past the last item the list stops itself, with that item fully in view.
+    { if (it == END) state.scrollToItem((state.layoutInfo.totalItemsCount - 1).coerceAtLeast(0), 100_000) else state.scrollToItem(it.toInt()) },
 )
 
 fun Modifier.fastScroll(state: LazyGridState, clear: Dp = 0.dp): Modifier = fastScroll(
@@ -47,9 +51,9 @@ fun Modifier.fastScroll(state: LazyGridState, clear: Dp = 0.dp): Modifier = fast
         val info = state.layoutInfo
         val first = info.visibleItemsInfo.firstOrNull()
         val part = if (first == null || first.size.height == 0) 0f else state.firstVisibleItemScrollOffset / first.size.height.toFloat()
-        Reach(info.visibleItemsInfo.size.toFloat(), info.totalItemsCount, state.firstVisibleItemIndex + part, info.afterContentPadding)
+        Reach(info.visibleItemsInfo.size.toFloat(), info.totalItemsCount, state.firstVisibleItemIndex + part, info.afterContentPadding, ended = !state.canScrollForward)
     },
-    { state.scrollToItem(it.toInt()) },
+    { if (it == END) state.scrollToItem((state.layoutInfo.totalItemsCount - 1).coerceAtLeast(0), 100_000) else state.scrollToItem(it.toInt()) },
 )
 
 /** The same handle for tall items such as document pages, where each drag step moves within a page. */
@@ -62,12 +66,15 @@ fun Modifier.pageScroll(state: LazyListState): Modifier = fastScroll(
         val seen = if (each <= 0f) info.totalItemsCount.toFloat() else (info.viewportEndOffset - info.viewportStartOffset) / each
         val first = items.firstOrNull()
         val part = if (first == null || first.size == 0) 0f else state.firstVisibleItemScrollOffset / first.size.toFloat()
-        Reach(seen, info.totalItemsCount, state.firstVisibleItemIndex + part, 0, 0.2f)
+        Reach(seen, info.totalItemsCount, state.firstVisibleItemIndex + part, 0, 0.2f, !state.canScrollForward)
     },
     {
-        val index = it.toInt()
-        val size = state.layoutInfo.visibleItemsInfo.firstOrNull { item -> item.index == index }?.size ?: 0
-        state.scrollToItem(index, ((it - index) * size).toInt())
+        if (it == END) state.scrollToItem((state.layoutInfo.totalItemsCount - 1).coerceAtLeast(0), 100_000)
+        else {
+            val index = it.toInt()
+            val size = state.layoutInfo.visibleItemsInfo.firstOrNull { item -> item.index == index }?.size ?: 0
+            state.scrollToItem(index, ((it - index) * size).toInt())
+        }
     },
 )
 
@@ -77,7 +84,7 @@ fun Modifier.pixelScroll(
 ): Modifier = fastScroll(
     key, 0.dp, moving,
     { Reach(seen().toFloat(), range(), at().toFloat(), 0, seen() * 0.2f) },
-    { jump(it.toInt()) },
+    { jump(if (it == END) (range() - seen()).coerceAtLeast(0) else it.toInt()) },
 )
 
 private fun Modifier.fastScroll(
@@ -113,7 +120,7 @@ private fun Modifier.fastScroll(
             val under = maxOf(now.under.toFloat(), floating.toPx())
             val run = size.height - under - top * 2 - tall
             val most = now.total - now.seen
-            val y = top + run * (now.above / most).coerceIn(0f, 1f)
+            val y = top + run * if (now.ended) 1f else (now.above / most).coerceIn(0f, 1f)
             if (run <= 0f || down.position.y < y - 12.dp.toPx() || down.position.y > y + tall + 12.dp.toPx()) return@awaitEachGesture
             down.consume()
             held = true
@@ -124,7 +131,8 @@ private fun Modifier.fastScroll(
                     val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
                     change.consume()
                     if (!change.pressed) break
-                    target = ((change.position.y - grab - top) / run).coerceIn(0f, 1f) * most
+                    val at = ((change.position.y - grab - top) / run).coerceIn(0f, 1f)
+                    target = if (at >= 0.995f) END else at * most
                 }
             } finally {
                 held = false
@@ -141,7 +149,7 @@ private fun Modifier.fastScroll(
         val wide = (if (held) 34.dp else 26.dp).toPx()
         val run = size.height - maxOf(now.under.toFloat(), floating.toPx()) - top * 2 - tall
         if (run <= 0f) return@drawWithContent
-        val y = top + run * (now.above / (now.total - now.seen)).coerceIn(0f, 1f)
+        val y = top + run * if (now.ended) 1f else (now.above / (now.total - now.seen)).coerceIn(0f, 1f)
         // A smooth swell out of the screen edge, with a pair of chevrons and nothing between.
         val x = size.width - wide
         val edge = size.width

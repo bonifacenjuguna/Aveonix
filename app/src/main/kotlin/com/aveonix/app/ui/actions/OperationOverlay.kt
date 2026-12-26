@@ -91,7 +91,8 @@ fun OperationOverlay(model: AveonixViewModel, raised: Boolean) {
             key(shown.id) {
                 Box(
                     Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-                        .padding(bottom = if (raised) 180.dp else 100.dp),
+                        // Lower still on a full page, which has no bottom bar to clear.
+                        .padding(bottom = if (raised) 164.dp else if (model.collection != null && model.player.current == null) 24.dp else 88.dp),
                 ) {
                     FlingToast(shown.text, if (shown.undo != null) undoLabel else null, { shown.undo?.invoke() }) {
                         if (pending?.id == shown.id) pending = null

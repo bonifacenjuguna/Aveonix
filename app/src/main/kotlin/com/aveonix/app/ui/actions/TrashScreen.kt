@@ -114,7 +114,7 @@ fun TrashScreen(model: AveonixViewModel) {
                 val left = Trash.daysLeft(it, model.trashDays, now)
                 if (left <= 1) R.string.trash_group_today else if (left <= 7) R.string.trash_group_week else R.string.trash_group_later
             }.map { it.key to it.value }
-        }
+        }.map { (title, list) -> title to list.sortedByDescending { it.item.isDirectory } }
 
         Surface(Modifier.fillMaxSize()) {
             Box {

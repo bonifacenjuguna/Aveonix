@@ -223,7 +223,14 @@ Design direction: Gallery (your files are the design) plus Deck (layered sheets 
 - Content brings the colour: the interface tints itself from artwork, photos and video.
 - Controls float and get out of the way.
 - Big moments for opening and moving; instant response for scrolling.
-- Real thumbnails first. No generic card grids, decorative gradients or emoji icons.
+- Real thumbnails first.
+- **No cards.** No boxed, tinted or rounded blocks around rows or sections; use flat rows, spacing and thin dividers. The only exception is the existing Home page cards.
+- **No gradients.**
+- **No emoji as icons.** Use the app's own vector glyphs.
+- Do not redesign a page that was not asked for.
+- Browse sorts but never splits the list into headed groups.
+- In any list that mixes folders and files, folders come first.
+- A tick that confirms has no word under it.
 
 ### Layout
 

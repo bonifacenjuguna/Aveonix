@@ -13,15 +13,28 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.aveonix.app.ui.AveonixApp
 
-class MainActivity : ComponentActivity() {
+open class MainActivity : ComponentActivity() {
     private val model: AveonixViewModel by viewModels()
 
     override fun onDestroy() {
-        if (isFinishing) {
+        // Closing a second window must not cut the player off from the first.
+        if (isFinishing && PlayerActivity.shared === model) {
             PlayerActivity.shared = null
             PlayerActivity.sendAppBack = null
         }
         super.onDestroy()
+    }
+
+    /** The window in use drives the player, unless another window already has a video open. */
+    override fun onResume() {
+        super.onResume()
+        val owner = PlayerActivity.shared
+        if (owner == null || owner === model || owner.video.current == null) claimPlayer()
+    }
+
+    private fun claimPlayer() {
+        PlayerActivity.shared = model
+        PlayerActivity.sendAppBack = { moveTaskToBack(true) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -43,8 +56,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        PlayerActivity.shared = model
-        PlayerActivity.sendAppBack = { moveTaskToBack(true) }
+        if (PlayerActivity.shared == null) claimPlayer()
         enableEdgeToEdge()
         // The window behind the app follows the chosen theme, not the phone's.
         val back = when (Preferences(this).themeMode) {
@@ -59,3 +71,6 @@ class MainActivity : ComponentActivity() {
         setContent { AveonixApp(playIntro = coldStart) }
     }
 }
+
+/** "New window": the same app in a task of its own. MainActivity is single-task and cannot repeat. */
+class WindowActivity : MainActivity()

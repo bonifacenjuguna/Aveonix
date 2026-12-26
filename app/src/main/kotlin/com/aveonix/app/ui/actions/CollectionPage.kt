@@ -112,13 +112,13 @@ fun CollectionPage(model: AveonixViewModel) {
             val kept = if (idle) emptyList() else present.filter {
                 (kind == null || it.kind == kind) && (folder == null || File(it.path).parent == folder) && it.name.contains(query.trim(), ignoreCase = true)
             }
-            kept.sortedWith(Arrange.files(order))
+            kept.sortedWith(compareBy<FileEntry> { !it.isFolder }.then(Arrange.files(order)))
         }
         val today = stringResource(R.string.today)
         val yesterday = stringResource(R.string.yesterday)
         val sections = remember(entries, order) {
             com.aveonix.core.Headings.runs(entries) {
-                com.aveonix.app.ui.sortHeading(order, it.name, it.extension, it.modified, it.size, today, yesterday)
+                com.aveonix.app.ui.sortHeading(order, it.name, it.extension, it.modified, it.size, today, yesterday, it.isFolder)
             }
         }
         val visual = present.isNotEmpty() && present.all { it.kind == FileKind.IMAGE || it.kind == FileKind.VIDEO }
@@ -220,6 +220,7 @@ fun CollectionPage(model: AveonixViewModel) {
                                 }
                                 if (chosen.size == 2) DropdownMenuItem({ Text("Compare") }, { more = false; model.compare(chosen.map { it.path }) }, leadingIcon = { Icon(Glyphs.Copy, null) })
                                 if (chosen.size == 1) item(R.string.info, Glyphs.Info) { model.details = chosen.first().path }
+                                if (chosen.size == 1 && chosen.first().kind == FileKind.IMAGE) item(R.string.set_as, Glyphs.Image) { model.clearSelection(); model.setAs = chosen.first().path }
                                 if (chosen.size == 1 && com.aveonix.core.FileKinds.of(chosen.first().path) == com.aveonix.core.FileKind.AUDIO) item(R.string.set_as, Glyphs.Audio) { model.setAs = chosen.first().path }
                                 item(R.string.move_to_vault, Glyphs.Lock) { model.moveToVault(chosen.map { it.path }) }
                             }
@@ -369,6 +370,7 @@ fun CollectionPage(model: AveonixViewModel) {
                                                     DropdownMenuItem({ Text(stringResource(label)) }, { more = false; act() }, leadingIcon = { Icon(icon, null) })
                                                 item(R.string.open_label, Glyphs.PlayLine) { open(entry) }
                                                 item(R.string.info, Glyphs.Info) { model.details = entry.path }
+                                                if (entry.kind == FileKind.IMAGE) item(R.string.set_as, Glyphs.Image) { model.setAs = entry.path }
                                                 if (com.aveonix.core.FileKinds.of(entry.path) == com.aveonix.core.FileKind.AUDIO) item(R.string.set_as, Glyphs.Audio) { model.setAs = entry.path }
                                                 if (com.aveonix.core.FileKinds.of(entry.name) == com.aveonix.core.FileKind.AUDIO) item(R.string.edit_audio, Glyphs.Scissors) { model.audioEdit = entry.path }
                                                 if (com.aveonix.core.FileKinds.of(entry.name) == com.aveonix.core.FileKind.VIDEO) item(R.string.open_in_editor, Glyphs.Edit) { model.videoEdit = entry.path }

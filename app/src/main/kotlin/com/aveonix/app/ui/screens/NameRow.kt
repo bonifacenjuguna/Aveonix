@@ -90,7 +90,7 @@ fun NameRow(
                 modifier = Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = hint },
             )
             com.aveonix.app.ui.WordButton(onCancel, Glyphs.Close, stringResource(R.string.action_cancel))
-            com.aveonix.app.ui.WordButton({ onDone(value.text) }, Glyphs.Check, stringResource(R.string.action_confirm), tint = colors.primary)
+            com.aveonix.app.ui.WordButton({ onDone(value.text) }, Glyphs.Check, stringResource(R.string.action_confirm), tint = colors.primary, words = false)
         }
         if (error != null) {
             Text(

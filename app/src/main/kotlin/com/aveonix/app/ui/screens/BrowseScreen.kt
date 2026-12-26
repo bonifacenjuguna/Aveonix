@@ -3,7 +3,7 @@ package com.aveonix.app.ui.screens
 import com.aveonix.app.ui.fastScroll
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import android.content.Intent
-import com.aveonix.app.MainActivity
+import com.aveonix.app.WindowActivity
 import androidx.compose.material3.DropdownMenu
 import com.aveonix.app.ui.SortButton
 import com.aveonix.app.ui.sortLabel
@@ -193,7 +193,7 @@ fun BrowseScreen(model: AveonixViewModel, backEnabled: Boolean) {
                             DropdownMenuItem({ Text(stringResource(R.string.menu_new_window)) }, {
                                 more = false
                                 context.startActivity(
-                                    Intent(context, MainActivity::class.java)
+                                    Intent(context, WindowActivity::class.java)
                                         .addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK),
                                 )
                             }, leadingIcon = { Icon(Glyphs.NewWindow, null) })
@@ -309,6 +309,9 @@ private fun SelectionHeader(model: AveonixViewModel) {
                         DropdownMenuItem({ Text(stringResource(R.string.open_in_editor)) }, { more = false; model.clearSelection(); model.videoEdit = path }, leadingIcon = { com.aveonix.app.ui.iconFor(stringResource(R.string.open_in_editor))?.let { Icon(it, null) } })
                     }
                 }
+                model.selection.singleOrNull()?.takeIf { com.aveonix.core.FileKinds.of(java.io.File(it).name) == com.aveonix.core.FileKind.IMAGE }?.let { path ->
+                    DropdownMenuItem({ Text(stringResource(R.string.set_as)) }, { more = false; model.clearSelection(); model.setAs = path }, leadingIcon = { Icon(Glyphs.Image, null) })
+                }
                 if (count > 1) DropdownMenuItem({ Text(stringResource(R.string.batch_rename)) }, { more = false; model.renaming = model.selection.sorted() }, leadingIcon = { com.aveonix.app.ui.iconFor(stringResource(R.string.batch_rename))?.let { Icon(it, null) } })
                 if (model.selection.all { com.aveonix.app.data.isPhoto(it) && java.io.File(it).isFile }) {
                     listOf("Resize & convert" to com.aveonix.app.ImageTool.RESIZE, "Make PDF" to com.aveonix.app.ImageTool.PDF, "Remove details" to com.aveonix.app.ImageTool.CLEAN).forEach { (label, tool) ->
@@ -423,14 +426,6 @@ private fun FolderSheet(
                 } else {
                     val entries = model.shown(result.entries)
                     val list = model.scrollState(path)
-                    // Each order has its break points: letters, types, days or sizes.
-                    val today = stringResource(R.string.today)
-                    val yesterday = stringResource(R.string.yesterday)
-                    val groups = remember(entries, model.sort) {
-                        com.aveonix.core.Headings.runs(entries) {
-                            com.aveonix.app.ui.sortHeading(model.sort, it.name, it.extension, it.modified, it.size, today, yesterday, it.isFolder)
-                        }
-                    }
                     var seenTurn by rememberSaveable { mutableStateOf(model.sortTurn) }
                     LaunchedEffect(model.sortTurn) { if (seenTurn != model.sortTurn) { seenTurn = model.sortTurn; list.scrollToItem(0) } }
                     // Bring the name being typed into view.
@@ -440,17 +435,7 @@ private fun FolderSheet(
                             is Editing.Rename -> entries.indexOfFirst { it.path == editing.path }
                             null -> -1
                         }
-                        if (index >= 0) {
-                            // Headings above the row count as items too.
-                            var passed = 0
-                            var headings = 0
-                            for ((heading, group) in groups) {
-                                if (heading.isNotEmpty()) headings++
-                                passed += group.size
-                                if (passed > index) break
-                            }
-                            list.animateScrollToItem(index + if (editing == Editing.NewFolder) 0 else headings)
-                        }
+                        if (index >= 0) list.animateScrollToItem(index)
                     }
                     LazyVerticalGrid(
                         columns = com.aveonix.app.ui.Fit(if (model.grid) 3 else 1, if (model.grid) 140.dp else 360.dp),
@@ -471,11 +456,8 @@ private fun FolderSheet(
                                 )
                             }
                         }
-                        groups.forEachIndexed { at, (heading, group) ->
-                        if (heading.isNotEmpty()) item(key = "head:$at:$heading", span = { GridItemSpan(maxLineSpan) }) {
-                            Text(heading, Modifier.padding(start = 8.dp, top = 12.dp, bottom = 4.dp), style = MaterialTheme.typography.titleMedium)
-                        }
-                        items(group, key = { it.path }) { entry ->
+                        // One unbroken list: Browse sorts but never splits into headed groups.
+                        items(entries, key = { it.path }) { entry ->
                             if (model.grid && !(editing is Editing.Rename && editing.path == entry.path)) {
                                 GridCell(
                                     entry, entry.path in model.selection, Modifier.animateItem(),
@@ -540,7 +522,6 @@ private fun FolderSheet(
                                     }
                                 },
                             )
-                        }
                         }
                     }
                 }

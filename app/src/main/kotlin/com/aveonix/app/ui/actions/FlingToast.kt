@@ -63,8 +63,9 @@ fun FlingToast(message: String, action: String?, onAction: () -> Unit, onGone: (
 
     Surface(
         Modifier
-            .padding(horizontal = 16.dp)
-            .fillMaxWidth()
+            .padding(horizontal = 24.dp)
+            // As wide as its words; only a long message stretches.
+            .widthIn(max = 480.dp)
             .graphicsLayer {
                 width = size.width.coerceAtLeast(1f)
                 translationX = x
@@ -117,7 +118,8 @@ fun FlingToast(message: String, action: String?, onAction: () -> Unit, onGone: (
         color = MaterialTheme.colorScheme.inverseSurface,
     ) {
         Row(Modifier.padding(start = 20.dp, end = 8.dp).heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(message, Modifier.weight(1f).padding(vertical = 8.dp))
+            Text(message, Modifier.weight(1f, fill = false).padding(vertical = 8.dp))
+            if (action == null) Spacer(Modifier.width(12.dp))
             action?.let {
                 TextButton({ onAction(); scope.launch { tear() } }, enabled = !leaving) {
                     Text(it, color = MaterialTheme.colorScheme.inversePrimary)
