@@ -62,6 +62,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow 
 - Editor history can be cleared one item at a time or all at once.
 - Not yet compiled or tested on a phone.
 
+## [1.50.1]
+
+- Fixed: a lint error in Set as that stopped the 1.50.0 build.
+
 ## [1.50.0]
 
 - Clean up, Reclaim space and Duplicates: flat rows, no tinted blocks, shorter paths.

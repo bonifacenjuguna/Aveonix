@@ -24,6 +24,7 @@ import com.aveonix.app.R
 fun SetAsDialog(model: AveonixViewModel) {
     val path = model.setAs ?: return
     val context = LocalContext.current
+    val title = stringResource(R.string.set_as)
     // A picture goes to Android's own "Set as" list: contact photo, profile photo, wallpaper.
     if (FileKinds.of(File(path).name) == FileKind.IMAGE) {
         LaunchedEffect(path) {
@@ -37,7 +38,7 @@ fun SetAsDialog(model: AveonixViewModel) {
                     .putExtra("mimeType", type)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 attach.clipData = ClipData.newRawUri(null, uri)
-                context.startActivity(Intent.createChooser(attach, context.getString(R.string.set_as)))
+                context.startActivity(Intent.createChooser(attach, title))
             }.isSuccess
             if (!opened) model.show(R.string.problem_failed)
         }

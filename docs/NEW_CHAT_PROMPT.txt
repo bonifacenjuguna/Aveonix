@@ -1,3 +1,3 @@
-1.50.0 is delivered but not compiled or tried on a phone. Next: fix whatever the build and phone check find: flat rows in Clean up and Reclaim, New window, no headings in Browse, folders first, Set as for pictures, the confirm tick, the message position, the scroll handle. Follow docs/HANDOFF.md and the design rules in docs/PRODUCT.md (no cards, no gradients, no emoji icons).
+1.50.1 fixes the lint error that stopped 1.50.0; the build is not yet confirmed and nothing is tried on a phone. Next: fix whatever the build and phone check find: flat rows in Clean up and Reclaim, New window, no headings in Browse, folders first, Set as for pictures, the confirm tick, the message position, the scroll handle. Follow docs/HANDOFF.md and the design rules in docs/PRODUCT.md (no cards, no gradients, no emoji icons).
 
-Current version: 1.50.0
+Current version: 1.50.1
