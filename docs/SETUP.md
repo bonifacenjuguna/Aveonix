@@ -81,3 +81,19 @@ Listed in [gradle/libs.versions.toml](../gradle/libs.versions.toml) and `gradle/
 | `licences have not been accepted` | SDK Manager, then accept the licences |
 | `gradlew: Permission denied` in CI | `git update-index --chmod=+x gradlew`, commit, push |
 | `App not installed` | Uninstall the older debug build first |
+
+## APK size limit
+
+The "APK size" job in CI fails when the unsigned release APK is over the limit. The limit is 10 MB (1 MB = 1,000,000 bytes).
+
+To use another limit without editing code:
+
+1. Open the repository on github.com.
+2. Go to Settings, then Secrets and variables, then Actions.
+3. Open the Variables tab (not Secrets) and choose New repository variable.
+4. Name it `APK_LIMIT_MB`. For the value, type only the number, such as `12` or `9.5`.
+5. Run CI again from Actions, then CI, then Run workflow.
+
+The variable overrides the 10. Delete it to go back to 10. To change the built-in number instead, edit the `APK_LIMIT_MB` line in `.github/workflows/ci.yml`.
+
+The job's summary page shows the size, the limit used and the biggest parts.

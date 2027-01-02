@@ -2,6 +2,12 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow the roadmap.
 
+## [1.78.31-alpha] - 2027-01-02
+
+- Build checks run as six separate jobs, with an APK size limit and a weekly run.
+- Releases carry a checksum and use these notes.
+- Not yet built or tested.
+
 ## [1.78.30-alpha] - 2027-01-02
 
 - Fixed the build error in 1.78.29.

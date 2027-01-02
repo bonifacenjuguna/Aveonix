@@ -1,0 +1,14 @@
+# The setup every job shares. Change the Java version here only.
+name: Set up build
+description: Java and Gradle
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: 17
+    # Also verifies that the Gradle wrapper jar is a genuine one.
+    - uses: gradle/actions/setup-gradle@v5
+    - run: chmod +x gradlew
+      shell: bash
