@@ -42,6 +42,9 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Unit tests
         run: ./gradlew :core:test
+      - name: Summary
+        if: always()
+        run: python3 tools/ci_summary.py tests
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
@@ -58,6 +61,9 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Android lint
         run: ./gradlew :app:lintDebug
+      - name: Summary
+        if: always()
+        run: python3 tools/ci_summary.py lint
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
@@ -74,23 +80,44 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug
+      - name: Name it and add a checksum
+        run: |
+          version=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          mkdir out
+          cp app/build/outputs/apk/debug/app-debug.apk "out/AveFiles-$version-debug.apk"
+          cd out && sha256sum *.apk > SHA256.txt
       - uses: actions/upload-artifact@v7
         with:
           name: AveFiles-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: out/
           if-no-files-found: error
 
   size:
     name: APK size
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - name: Build release APK
         run: ./gradlew :app:assembleRelease
+      - name: Size of the last good build on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh run list --workflow ci.yml --branch main --status success --limit 1 --json databaseId -q '.[0].databaseId') || true
+          if [ -n "$id" ]; then gh run download "$id" -n apk-size -D previous || true; fi
       - name: Report and limit
         run: python3 tools/apk_size.py "app/build/outputs/apk/release/*.apk" "$APK_LIMIT_MB"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: apk-size
+          path: apk-size.txt
+          if-no-files-found: ignore
 
   permissions:
     name: Permissions
@@ -104,9 +131,17 @@ jobs:
       - name: No internet permission
         run: |
           aapt2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
-          found=$("$aapt2" dump permissions app/build/outputs/apk/debug/app-debug.apk)
-          echo "$found"
-          if echo "$found" | grep -q "android.permission.INTERNET"; then
-            echo "::error::The APK asks for INTERNET"
-            exit 1
-          fi
+          "$aapt2" dump permissions app/build/outputs/apk/debug/app-debug.apk | python3 tools/check_apk_permissions.py
+
+  passed:
+    name: All passed
+    if: always()
+    needs: [checks, tests, lint, apk, size, permissions]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Result
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for r in $RESULTS; do [ "$r" = success ] || exit 1; done

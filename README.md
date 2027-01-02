@@ -8,7 +8,7 @@
 ![Kotlin and Compose](https://img.shields.io/badge/Kotlin-Compose-1E1F29?style=for-the-badge&logo=kotlin&logoColor=FFB547)
 ![Offline](https://img.shields.io/badge/Internet-none-FFB547?style=for-the-badge&labelColor=1E1F29)
 
-Current version: 1.78.31-alpha
+Current version: 1.78.32-alpha
 
 [**Features**](#one-app-six-jobs) &nbsp;·&nbsp; [**Privacy**](#private-by-design) &nbsp;·&nbsp; [**Changelog**](CHANGELOG.md) &nbsp;·&nbsp; [**Roadmap**](ROADMAP.md) &nbsp;·&nbsp; [**Setup**](docs/SETUP.md)
 

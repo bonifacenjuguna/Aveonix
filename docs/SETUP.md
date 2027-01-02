@@ -97,3 +97,12 @@ To use another limit without editing code:
 The variable overrides the 10. Delete it to go back to 10. To change the built-in number instead, edit the `APK_LIMIT_MB` line in `.github/workflows/ci.yml`.
 
 The job's summary page shows the size, the limit used and the biggest parts.
+
+## What CI shows
+
+- Tests, Lint and APK size write their results on the run's summary page.
+- APK size also shows the change since the last good build on main.
+- Permissions fails on INTERNET, or on any permission a library adds that the manifest does not declare.
+- "All passed" is the one job to require in branch protection.
+- A release stops if the tag is not `v` plus `versionName`.
+- A release carries the debug APK and the unsigned release APK, each with a SHA-256 file. Sign the unsigned one with your own key before installing it.

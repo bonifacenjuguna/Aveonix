@@ -2,7 +2,7 @@
 
 The owner says "read COMPASS.md". Read this, then only the docs your task points to, then start.
 
-Current version: 1.78.31-alpha
+Current version: 1.78.32-alpha
 
 ## You are here
 
@@ -21,6 +21,7 @@ Current version: 1.78.31-alpha
 - 1.78.29-alpha: Markdown viewer, lyrics font removed; vault info sheet, setup needs phone unlock; video stays awake. Not built or tested.
 - 1.78.30-alpha: fixed the .29 compile error (vault delete animation). Not yet built.
 - 1.78.31-alpha: CI split into six jobs (`.github/`), APK limit `APK_LIMIT_MB` (10). Not run yet.
+- 1.78.32-alpha: CI summaries, size change, stricter permission check, "All passed" job, release tag check. Not run yet.
 
 ## Always read first
 

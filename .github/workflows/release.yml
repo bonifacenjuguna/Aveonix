@@ -15,17 +15,25 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
-      - run: ./gradlew projectChecks :core:test :app:lintDebug :app:assembleDebug
+      - name: Tag matches the app's version
+        run: |
+          version=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::Tag $GITHUB_REF_NAME but the app is $version"; exit 1; }
+      - run: python3 tools/check_translations.py
+      - run: ./gradlew projectChecks :core:test :app:lintDebug :app:assembleDebug :app:assembleRelease
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           apk="AveFiles-${GITHUB_REF_NAME}-debug.apk"
           cp app/build/outputs/apk/debug/app-debug.apk "$apk"
+          unsigned="AveFiles-${GITHUB_REF_NAME}-release-unsigned.apk"
+          cp app/build/outputs/apk/release/app-release-unsigned.apk "$unsigned"
           sha256sum "$apk" > "$apk.sha256"
+          sha256sum "$unsigned" > "$unsigned.sha256"
           # This version's section of CHANGELOG.md becomes the release notes.
           awk -v head="## [${GITHUB_REF_NAME#v}]" 'index($0, "## [") == 1 { on = index($0, head) == 1; next } on' CHANGELOG.md > notes.md
           if ! grep -q . notes.md; then echo "::error::No CHANGELOG.md section for $GITHUB_REF_NAME"; exit 1; fi
           extra=""
           case "$GITHUB_REF_NAME" in *-alpha*|*-beta*) extra="--prerelease" ;; esac
-          gh release create "$GITHUB_REF_NAME" "$apk" "$apk.sha256" --title "AveFiles $GITHUB_REF_NAME" --notes-file notes.md --verify-tag $extra
+          gh release create "$GITHUB_REF_NAME" "$apk" "$apk.sha256" "$unsigned" "$unsigned.sha256" --title "AveFiles $GITHUB_REF_NAME" --notes-file notes.md --verify-tag $extra

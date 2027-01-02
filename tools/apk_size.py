@@ -21,6 +21,12 @@ with zipfile.ZipFile(apks[0]) as apk:
         parts[part] += item.compress_size
 lines = [f"## Unsigned release APK: {size:.2f} MB (limit {limit:g} MB)", "", "| Part | MB |", "|---|---|"]
 lines += [f"| {part} | {count / 1e6:.2f} |" for part, count in parts.most_common()]
+previous = "previous/apk-size.txt"
+if os.path.isfile(previous):
+    before = float(open(previous).read())
+    lines += ["", f"Change since the last good build on main: {size - before:+.2f} MB"]
+with open("apk-size.txt", "w") as out:
+    out.write(f"{size:.4f}")
 report = "\n".join(lines)
 print(report)
 if os.environ.get("GITHUB_STEP_SUMMARY"):
