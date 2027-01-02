@@ -39,8 +39,6 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
 import app.avefiles.Player
 import app.avefiles.R
 import app.avefiles.core.LyricLine
@@ -166,8 +164,6 @@ fun rememberLyrics(path: String): SongLyrics {
     }
 }
 
-/** Inter Display, drawn for large text. Scripts it lacks come from the phone's own fonts. */
-private val lyricsFont = FontFamily(Font(R.font.inter_display_bold, FontWeight.Bold))
 
 /** How strong a line is, by how many lines it is from the one being sung. */
 private fun shadeOf(away: Int) = when (away) { 0 -> 1f; 1 -> 0.58f; 2 -> 0.42f; 3 -> 0.3f; 4 -> 0.22f; else -> 0.16f }
@@ -223,7 +219,6 @@ fun LyricsOverlay(lyrics: SongLyrics, player: Player, modifier: Modifier) {
                     },
                     color = colors.onBackground,
                     style = TextStyle(
-                        fontFamily = lyricsFont,
                         fontWeight = FontWeight.Bold,
                         fontSize = Options.lyricsSize.sp,
                         lineHeight = (Options.lyricsSize * 1.22f).sp,

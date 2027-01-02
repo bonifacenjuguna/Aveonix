@@ -145,11 +145,12 @@ class VaultController(
         }
     }
 
-    fun delete(chosen: List<VaultItem>) {
+    fun delete(chosen: List<VaultItem>, gone: () -> Unit = {}) {
         val open = box ?: return
         scope.launch {
             val ok = withContext(Dispatchers.IO) { runCatching { open.delete(chosen.map { it.id }.toSet()) }.isSuccess }
             reload()
+            if (ok) gone()
             finished(if (ok) Words.of(R.string.z_gone, count(chosen.size)) else Words.of(R.string.m_88_could_not_delete), emptyList())
         }
     }

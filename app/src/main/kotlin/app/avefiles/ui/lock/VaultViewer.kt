@@ -186,6 +186,7 @@ private fun Video(file: File, fail: () -> Unit) {
                 setOnErrorListener { _, _, _ -> fail(); true }
                 setVideoPath(file.path)
                 view = this
+                keepScreenOn = true
             }
         })
     }

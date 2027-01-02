@@ -516,8 +516,6 @@
     <string name="s_4_open_with">অন্য অ্যাপে খুলুন</string>
     <string name="s_5_scroll_pages">স্ক্রল করে পৃষ্ঠা</string>
     <string name="s_6_swipe_pages">সোয়াইপ করে পৃষ্ঠা</string>
-    <string name="s_7_show_preview">প্রিভিউ দেখান</string>
-    <string name="s_8_show_source">সোর্স দেখান</string>
     <string name="s_9_details">বিবরণ</string>
     <string name="s_10_move_to_vault">ভল্টে সরান</string>
     <string name="s_11_delete">মুছুন</string>
@@ -1030,15 +1028,11 @@
     <string name="language_french">ফরাসি (Français)</string>
     <string name="language_thai">থাই (ไทย)</string>
     <string name="lic_g_foundations">অ্যাপের ভিত্তি</string>
-    <string name="lic_g_fonts">ফন্ট ও লেখার ডেটা</string>
     <string name="lic_g_icons">আইকন</string>
-    <string name="lic_g_documents">ডকুমেন্ট</string>
     <string name="lic_g_sound">শব্দ</string>
     <string name="lic_compose">স্ক্রিন ও অ্যাপের ভিত্তি</string>
     <string name="lic_kotlin">প্রোগ্রামিং ভাষা ও পটভূমির কাজ</string>
     <string name="lic_jspecify">লাইব্রেরিগুলোর ব্যবহৃত কোড টীকা</string>
-    <string name="lic_markdown">Markdown</string>
-    <string name="lic_autolink">Markdown-এর লিংক</string>
     <string name="lic_feather">যে আইকন থেকে Lucide এসেছে</string>
     <string name="lic_lame">MP3 এনকোডিং, আলাদা লাইব্রেরি হিসেবে। সোর্স: lame.sourceforge.io</string>
     <string name="name_copy">কপি</string>
@@ -1511,4 +1505,5 @@
     <string name="name_restore">আগেরটি</string>
     <string name="show_play">স্লাইডশো</string>
     <string name="busy_extract">এক্সট্র্যাক্ট হচ্ছে</string>
+    <string name="vault_need_phone">ভল্ট সেট আপ করতে ফোনে স্ক্রিন লক চালু করুন।</string>
 </resources>

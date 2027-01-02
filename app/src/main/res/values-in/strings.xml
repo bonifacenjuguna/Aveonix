@@ -503,8 +503,6 @@
     <string name="s_4_open_with">Buka dengan</string>
     <string name="s_5_scroll_pages">Gulir halaman</string>
     <string name="s_6_swipe_pages">Geser halaman</string>
-    <string name="s_7_show_preview">Tampilkan pratinjau</string>
-    <string name="s_8_show_source">Tampilkan sumber</string>
     <string name="s_9_details">Rincian</string>
     <string name="s_10_move_to_vault">Pindahkan ke brankas</string>
     <string name="s_11_delete">Hapus</string>
@@ -1025,15 +1023,11 @@
     <string name="language_french">Prancis (Français)</string>
     <string name="language_thai">Thai (ไทย)</string>
     <string name="lic_g_foundations">Fondasi aplikasi</string>
-    <string name="lic_g_fonts">Font dan data teks</string>
     <string name="lic_g_icons">Ikon</string>
-    <string name="lic_g_documents">Dokumen</string>
     <string name="lic_g_sound">Suara</string>
     <string name="lic_compose">Layar dan fondasi aplikasi</string>
     <string name="lic_kotlin">Bahasa pemrograman dan proses latar belakang</string>
     <string name="lic_jspecify">Anotasi kode yang dipakai pustaka</string>
-    <string name="lic_markdown">Markdown</string>
-    <string name="lic_autolink">Tautan dalam Markdown</string>
     <string name="lic_feather">Ikon yang menjadi asal Lucide</string>
     <string name="lic_lame">Pengodean MP3, sebagai pustaka terpisah. Sumber: lame.sourceforge.io</string>
     <string name="name_copy">salinan</string>
@@ -1506,4 +1500,5 @@
     <string name="name_restore">Pulihkan</string>
     <string name="show_play">Tayangan slide</string>
     <string name="busy_extract">Mengekstrak</string>
+    <string name="vault_need_phone">Pasang kunci layar di ponsel untuk menyiapkan brankas.</string>
 </resources>

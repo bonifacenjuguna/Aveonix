@@ -516,8 +516,6 @@
     <string name="s_4_open_with">Birlikte aç</string>
     <string name="s_5_scroll_pages">Sayfaları kaydırarak geç</string>
     <string name="s_6_swipe_pages">Sayfaları çevirerek geç</string>
-    <string name="s_7_show_preview">Önizlemeyi göster</string>
-    <string name="s_8_show_source">Kaynağı göster</string>
     <string name="s_9_details">Ayrıntılar</string>
     <string name="s_10_move_to_vault">Kasaya taşı</string>
     <string name="s_11_delete">Sil</string>
@@ -1030,15 +1028,11 @@
     <string name="language_french">Fransızca (Français)</string>
     <string name="language_thai">Tayca (ไทย)</string>
     <string name="lic_g_foundations">Uygulama temelleri</string>
-    <string name="lic_g_fonts">Yazı tipleri ve metin verileri</string>
     <string name="lic_g_icons">Simgeler</string>
-    <string name="lic_g_documents">Belgeler</string>
     <string name="lic_g_sound">Ses işleme</string>
     <string name="lic_compose">Ekranlar ve uygulama temelleri</string>
     <string name="lic_kotlin">Dil ve arka plan işleri</string>
     <string name="lic_jspecify">Kitaplıkların kullandığı kod açıklamaları</string>
-    <string name="lic_markdown">Markdown</string>
-    <string name="lic_autolink">Markdown’daki bağlantılar</string>
     <string name="lic_feather">Lucide’ın türediği simgeler</string>
     <string name="lic_lame">Ayrı bir kitaplık olarak MP3 kodlama. Kaynak: lame.sourceforge.io</string>
     <string name="name_copy">kopya</string>
@@ -1511,4 +1505,5 @@
     <string name="name_restore">Geri yükle</string>
     <string name="show_play">Slayt gösterisi</string>
     <string name="busy_extract">Çıkarılıyor</string>
+    <string name="vault_need_phone">Kasayı kurmak için telefonunuzda ekran kilidi ayarlayın.</string>
 </resources>

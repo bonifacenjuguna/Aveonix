@@ -527,8 +527,6 @@
     <string name="s_4_open_with">Abrir con</string>
     <string name="s_5_scroll_pages">Desplazar páginas</string>
     <string name="s_6_swipe_pages">Deslizar páginas</string>
-    <string name="s_7_show_preview">Ver vista previa</string>
-    <string name="s_8_show_source">Ver código</string>
     <string name="s_9_details">Detalles</string>
     <string name="s_10_move_to_vault">Mover a la caja fuerte</string>
     <string name="s_11_delete">Eliminar</string>
@@ -1057,15 +1055,11 @@
     <string name="language_french">Francés (Français)</string>
     <string name="language_thai">Tailandés (ไทย)</string>
     <string name="lic_g_foundations">Base de la app</string>
-    <string name="lic_g_fonts">Fuentes y datos de texto</string>
     <string name="lic_g_icons">Iconos</string>
-    <string name="lic_g_documents">Documentos</string>
     <string name="lic_g_sound">Sonido</string>
     <string name="lic_compose">Pantallas y base de la app</string>
     <string name="lic_kotlin">El lenguaje y el trabajo en segundo plano</string>
     <string name="lic_jspecify">Anotaciones de código que usan las bibliotecas</string>
-    <string name="lic_markdown">Markdown</string>
-    <string name="lic_autolink">Enlaces en Markdown</string>
     <string name="lic_feather">Iconos de los que nació Lucide</string>
     <string name="lic_lame">Codificación MP3, como biblioteca aparte. Fuente: lame.sourceforge.io</string>
     <string name="name_copy">copia</string>
@@ -1538,4 +1532,5 @@
     <string name="name_restore">Restaurar</string>
     <string name="show_play">Presentación</string>
     <string name="busy_extract">Extrayendo</string>
+    <string name="vault_need_phone">Configura un bloqueo de pantalla en el teléfono para crear la bóveda.</string>
 </resources>

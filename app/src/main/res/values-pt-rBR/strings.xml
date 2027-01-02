@@ -467,8 +467,6 @@
     <string name="s_4_open_with">Abrir com</string>
     <string name="s_5_scroll_pages">Rolar páginas</string>
     <string name="s_6_swipe_pages">Deslizar páginas</string>
-    <string name="s_7_show_preview">Mostrar prévia</string>
-    <string name="s_8_show_source">Mostrar código-fonte</string>
     <string name="s_9_details">Detalhes</string>
     <string name="s_10_move_to_vault">Mover para o cofre</string>
     <string name="s_11_delete">Excluir</string>
@@ -981,15 +979,11 @@
     <string name="language_french">Francês (Français)</string>
     <string name="language_thai">Tailandês (ไทย)</string>
     <string name="lic_g_foundations">Base do app</string>
-    <string name="lic_g_fonts">Fontes e dados de texto</string>
     <string name="lic_g_icons">Ícones</string>
-    <string name="lic_g_documents">Documentos</string>
     <string name="lic_g_sound">Som</string>
     <string name="lic_compose">Telas e base do app</string>
     <string name="lic_kotlin">A linguagem e as tarefas em segundo plano</string>
     <string name="lic_jspecify">Anotações de código usadas pelas bibliotecas</string>
-    <string name="lic_markdown">Markdown</string>
-    <string name="lic_autolink">Links em Markdown</string>
     <string name="lic_feather">Ícones que deram origem ao Lucide</string>
     <string name="lic_lame">Codificação MP3, como biblioteca separada. Código-fonte: lame.sourceforge.io</string>
     <string name="name_copy">cópia</string>
@@ -1462,4 +1456,5 @@
     <string name="name_restore">Restaurar</string>
     <string name="show_play">Apresentação</string>
     <string name="busy_extract">Extraindo</string>
+    <string name="vault_need_phone">Defina um bloqueio de tela no celular para configurar o cofre.</string>
 </resources>

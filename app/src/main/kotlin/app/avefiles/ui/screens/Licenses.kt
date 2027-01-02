@@ -31,9 +31,6 @@ private val credits = listOf(
     Credit(R.string.lic_g_foundations, "Jetpack Compose, AndroidX", R.string.lic_compose, "The Android Open Source Project", "Apache-2.0"),
     Credit(R.string.lic_g_foundations, "Kotlin, kotlinx.coroutines, kotlinx.serialization, JetBrains annotations", R.string.lic_kotlin, "JetBrains s.r.o. and contributors", "Apache-2.0"),
     Credit(R.string.lic_g_foundations, "JSpecify", R.string.lic_jspecify, "Copyright The JSpecify Authors", "Apache-2.0"),
-    Credit(R.string.lic_g_documents, "commonmark-java", R.string.lic_markdown, "Copyright (c) 2015, Atlassian Pty Ltd", "BSD-2"),
-    Credit(R.string.lic_g_documents, "autolink-java", R.string.lic_autolink, "Copyright (c) 2015 Robin Stocker", "MIT"),
-    Credit(R.string.lic_g_fonts, "Inter Display", R.string.lyrics, "Copyright (c) 2016 The Inter Project Authors", "OFL-1.1"),
     Credit(R.string.lic_g_icons, "Lucide", R.string.lic_g_icons, "Copyright (c) Lucide Contributors", "ISC"),
     Credit(R.string.lic_g_icons, "Feather", R.string.lic_feather, "Copyright (c) 2013-2022 Cole Bemis", "MIT"),
 ) + if (Mp3.ready) listOf(Credit(R.string.lic_g_sound, "LAME 3.100", R.string.lic_lame, "The LAME Project", "LGPL-2")) else emptyList()
@@ -62,7 +59,7 @@ internal fun Licenses(close: () -> Unit) {
                     Column(Modifier.clickable { shown = if (open) "" else c.name }.padding(horizontal = 20.dp, vertical = 10.dp)) {
                         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
                             Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), Alignment.Center) {
-                                Icon(when (group) { R.string.lic_g_documents -> Glyphs.Document; R.string.lic_g_fonts -> Glyphs.Code; R.string.lic_g_icons -> Glyphs.Brush; R.string.lic_g_sound -> Glyphs.Audio; else -> Glyphs.Grid }, null, Modifier.size(20.dp))
+                                Icon(when (group) { R.string.lic_g_icons -> Glyphs.Brush; R.string.lic_g_sound -> Glyphs.Audio; else -> Glyphs.Grid }, null, Modifier.size(20.dp))
                             }
                             Column(Modifier.weight(1f)) {
                                 Text(c.name, style = MaterialTheme.typography.titleMedium)

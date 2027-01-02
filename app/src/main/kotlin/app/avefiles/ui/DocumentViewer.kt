@@ -69,17 +69,15 @@ fun DocumentViewer(model: AveFilesViewModel) {
     Dialog({ if (editor == null) model.document = null else if (editor.dirty) editor.leaving = true else closeEditor() }, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         // A new file starts with its bar showing.
         var bars by remember(path) { mutableStateOf(true) }
-        var source by remember(path) { mutableStateOf(false) }
         var menu by remember { mutableStateOf(false) }
         val state = remember(path) { ViewerState() }
         val toggle = remember(path) { { bars = !bars } }
         val file = File(path)
         val extension = FileKinds.extensionOf(path)
-        val markdown = extension == "md" || extension == "markdown"
         val paged = extension == "cbz" || extension in DocText.extensions
         val scope = rememberCoroutineScope()
         // Files lent by another app are temporary copies, so editing them would lose the work.
-        val editable = (markdown || FileKinds.isText(file.name)) && !path.startsWith(context.cacheDir.path)
+        val editable = FileKinds.isText(file.name) && !path.startsWith(context.cacheDir.path)
         fun edit() {
             scope.launch {
                 val opened = withContext(Dispatchers.IO) { runCatching { TextSession.open(file) }.getOrNull() }
@@ -105,7 +103,7 @@ fun DocumentViewer(model: AveFilesViewModel) {
                             if (!shareFiles(context, listOf(path))) model.show(R.string.share_failed)
                         }
                         if (editable) BarIcon(Glyphs.Edit, stringResource(R.string.s_2_edit)) { edit() }
-                        if (paged || markdown) {
+                        if (paged) {
                             BarIcon(if (tone == Tone.NIGHT) Glyphs.Moon else if (tone == Tone.SEPIA) Glyphs.Light else Glyphs.Sun, stringResource(R.string.page_colour, tone.label)) {
                                 tone = Tone.entries[(tone.ordinal + 1) % 3]
                                 saved.edit().putInt("tone", tone.ordinal).apply()
@@ -124,7 +122,6 @@ fun DocumentViewer(model: AveFilesViewModel) {
                                     swipe = !swipe
                                     saved.edit().putBoolean("swipe", swipe).apply()
                                 })
-                                if (markdown) MenuRow(if (source) stringResource(R.string.s_7_show_preview) else stringResource(R.string.s_8_show_source), if (source) Glyphs.Eye else Glyphs.Code, pick { source = !source })
                                 MenuRow(stringResource(R.string.s_9_details), Glyphs.Info, pick { model.details = path })
                                 if (!path.startsWith(context.cacheDir.path)) MenuRow(stringResource(R.string.tg_tags), Glyphs.Tag, pick { model.tagging = listOf(path) })
                                 // A file another app lent us is only a temporary copy here.
@@ -141,7 +138,6 @@ fun DocumentViewer(model: AveFilesViewModel) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     Column(Modifier.fillMaxSize()) {
                         when {
-                            markdown -> MarkdownPage(model, path, tone.paper, tone.ink, source, toggle)
                             extension == "cbz" -> Comic(path, swipe, tone, state, toggle)
                             extension in DocText.extensions -> Office(path, swipe, tone, toggle)
                             else -> Other(path, toggle)

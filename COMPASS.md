@@ -2,7 +2,7 @@
 
 The owner says "read COMPASS.md". Read this, then only the docs your task points to, then start.
 
-Current version: 1.78.28-alpha
+Current version: 1.78.29-alpha
 
 ## You are here
 
@@ -17,6 +17,8 @@ Current version: 1.78.28-alpha
 - 1.78.27-alpha: PdfBox removed; PDFs open as plain text; Images to PDF and Scan to PDF removed (Show Mode is in `ui/screens/ShowViewer.kt`). Not built or tested.
 
 - 1.78.28-alpha: video editor and network state permission removed. Not built or tested.
+
+- 1.78.29-alpha: Markdown viewer, lyrics font removed; vault info sheet, setup needs phone unlock; video stays awake. Not built or tested.
 
 ## Always read first
 

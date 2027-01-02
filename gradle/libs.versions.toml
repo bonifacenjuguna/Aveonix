@@ -9,13 +9,6 @@ coroutines = "1.10.2"
 junit = "4.13.2"
 
 [libraries]
-commonmark = { module = "org.commonmark:commonmark", version = "0.21.0" }
-commonmark-autolink = { module = "org.commonmark:commonmark-ext-autolink", version = "0.21.0" }
-commonmark-frontmatter = { module = "org.commonmark:commonmark-ext-yaml-front-matter", version = "0.21.0" }
-commonmark-strikethrough = { module = "org.commonmark:commonmark-ext-gfm-strikethrough", version = "0.21.0" }
-commonmark-tables = { module = "org.commonmark:commonmark-ext-gfm-tables", version = "0.21.0" }
-commonmark-anchor = { module = "org.commonmark:commonmark-ext-heading-anchor", version = "0.21.0" }
-commonmark-tasks = { module = "org.commonmark:commonmark-ext-task-list-items", version = "0.21.0" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 compose-ui = { module = "androidx.compose.ui:ui" }
 compose-foundation = { module = "androidx.compose.foundation:foundation" }

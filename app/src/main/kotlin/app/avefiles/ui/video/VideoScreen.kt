@@ -116,11 +116,6 @@ fun VideoScreen(model: AveFilesViewModel) {
     // A player handing its video on to the app's window must not pause it on the way out.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if ((activity as? PlayerActivity)?.handedOver != true) video.pause() }
 
-    DisposableEffect(video.playing) {
-        view.keepScreenOn = video.playing
-        onDispose { view.keepScreenOn = false }
-    }
-
     LaunchedEffect(full, orientation, pip, locked) {
         if (pip) return@LaunchedEffect
         activity?.requestedOrientation = when {
@@ -255,6 +250,7 @@ fun VideoScreen(model: AveFilesViewModel) {
                         texture = t
                     }
                 },
+                update = { it.keepScreenOn = video.playing },
                 modifier = Modifier
                     .requiredSize(with(density) { pictureW.toDp() }, with(density) { pictureH.toDp() })
                     .onGloballyPositioned {

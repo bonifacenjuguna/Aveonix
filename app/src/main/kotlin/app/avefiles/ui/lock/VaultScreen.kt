@@ -136,6 +136,18 @@ private fun ColumnScope.Enter(model: AveFilesViewModel) {
     var wait by remember { mutableIntStateOf(vault.store.waitLeft()) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val waiting = vault.waiting.size
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    val secured = phoneIsSecured(context)
+    val prove = rememberPhoneUnlock { passed ->
+        model.lock.confirming = false
+        if (passed) creating = true
+        else if ((activity as? LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) == false) {
+            model.vaultPage = null
+            model.lock.lockNow()
+        }
+    }
+    DisposableEffect(Unit) { onDispose { model.lock.confirming = false } }
 
     LaunchedEffect(wait > 0) {
         while (wait > 0) {
@@ -176,7 +188,14 @@ private fun ColumnScope.Enter(model: AveFilesViewModel) {
         Point(Glyphs.Lock, stringResource(R.string.vault_own), stringResource(R.string.vault_rules, VaultSecret.MIN, VaultSecret.MAX))
         Point(Glyphs.Info, stringResource(R.string.vault_no_recover), stringResource(R.string.vault_no_recover_body))
         Point(Glyphs.Trash, stringResource(R.string.vault_tied), stringResource(R.string.vault_tied_body))
-        Button({ creating = true }, Modifier.fillMaxWidth().padding(top = 16.dp).height(54.dp)) { Text(stringResource(R.string.ui_set_up_vault)) }
+        if (!secured) Text(stringResource(R.string.vault_need_phone), color = muted, textAlign = TextAlign.Center)
+        Button(
+            { model.lock.confirming = true; prove() },
+            Modifier.fillMaxWidth().padding(top = 16.dp).height(54.dp), enabled = secured,
+        ) {
+            Icon(Glyphs.Fingerprint, null, Modifier.size(20.dp))
+            Text(stringResource(R.string.ui_set_up_vault), Modifier.padding(start = 10.dp))
+        }
     } else {
         Hero(Glyphs.Lock, stringResource(R.string.vault_create_pw), stringResource(R.string.vault_remember))
         Secret(password, stringResource(R.string.vault_password), show, { show = !show }) { password = it }

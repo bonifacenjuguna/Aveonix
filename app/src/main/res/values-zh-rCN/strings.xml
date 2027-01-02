@@ -496,8 +496,6 @@
     <string name="s_4_open_with">打开方式</string>
     <string name="s_5_scroll_pages">滚动翻页</string>
     <string name="s_6_swipe_pages">滑动翻页</string>
-    <string name="s_7_show_preview">显示预览</string>
-    <string name="s_8_show_source">显示源码</string>
     <string name="s_9_details">详情</string>
     <string name="s_10_move_to_vault">移到保险箱</string>
     <string name="s_11_delete">删除</string>
@@ -1010,15 +1008,11 @@
     <string name="language_french">法语（Français）</string>
     <string name="language_thai">泰语（ไทย）</string>
     <string name="lic_g_foundations">应用基础</string>
-    <string name="lic_g_fonts">字体和文本数据</string>
     <string name="lic_g_icons">图标</string>
-    <string name="lic_g_documents">文档</string>
     <string name="lic_g_sound">声音</string>
     <string name="lic_compose">界面和应用基础</string>
     <string name="lic_kotlin">编程语言和后台任务</string>
     <string name="lic_jspecify">各库使用的代码注解</string>
-    <string name="lic_markdown">Markdown</string>
-    <string name="lic_autolink">Markdown 中的链接</string>
     <string name="lic_feather">Lucide 的前身图标</string>
     <string name="lic_lame">MP3 编码，作为独立的库。源码：lame.sourceforge.io</string>
     <string name="name_copy">副本</string>
@@ -1491,4 +1485,5 @@
     <string name="name_restore">恢复</string>
     <string name="show_play">幻灯片</string>
     <string name="busy_extract">正在解压</string>
+    <string name="vault_need_phone">请先在手机上设置屏幕锁定，才能设置保险库。</string>
 </resources>

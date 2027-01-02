@@ -46,19 +46,11 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## commonmark-java 0.21.0
-
-BSD 2-Clause License. Renders Markdown.
-
 ## Also shipped
 
-- autolink-java (MIT), used by commonmark's autolink extension.
 - JSpecify (Apache 2.0), code annotations used by the libraries.
 - Kotlin, kotlinx.coroutines, kotlinx.serialization and JetBrains annotations (Apache 2.0), Jetpack Compose and AndroidX (Apache 2.0).
 - LAME 3.100 (LGPL 2), only in builds that include its source.
 
 Full licence texts are in app/src/main/assets/licenses.
 
-## Inter Display
-
-- Inter Display Bold (`res/font/inter_display_bold.otf`), used for lyrics. Copyright (c) 2016 The Inter Project Authors. SIL OFL 1.1.

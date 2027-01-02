@@ -452,8 +452,6 @@
     <string name="s_4_open_with">इससे खोलें</string>
     <string name="s_5_scroll_pages">पेज स्क्रोल करें</string>
     <string name="s_6_swipe_pages">पेज स्वाइप करें</string>
-    <string name="s_7_show_preview">प्रीव्यू दिखाएँ</string>
-    <string name="s_8_show_source">सोर्स दिखाएँ</string>
     <string name="s_9_details">ब्योरा</string>
     <string name="s_10_move_to_vault">वॉल्ट में ले जाएँ</string>
     <string name="s_11_delete">मिटाएँ</string>
@@ -1038,15 +1036,11 @@
     <string name="language_french">फ़्रेंच (Français)</string>
     <string name="language_thai">थाई (ไทย)</string>
     <string name="lic_g_foundations">ऐप की बुनियाद</string>
-    <string name="lic_g_fonts">फ़ॉन्ट और टेक्स्ट डेटा</string>
     <string name="lic_g_icons">आइकन</string>
-    <string name="lic_g_documents">दस्तावेज़</string>
     <string name="lic_g_sound">ध्वनि</string>
     <string name="lic_compose">स्क्रीन और ऐप की बुनियाद</string>
     <string name="lic_kotlin">प्रोग्रामिंग भाषा और बैकग्राउंड का काम</string>
     <string name="lic_jspecify">लाइब्रेरी के इस्तेमाल किए कोड एनोटेशन</string>
-    <string name="lic_markdown">Markdown</string>
-    <string name="lic_autolink">Markdown में लिंक</string>
     <string name="lic_feather">वे आइकन जिनसे Lucide बना</string>
     <string name="lic_lame">MP3 एन्कोडिंग, अलग लाइब्रेरी के रूप में। सोर्स: lame.sourceforge.io</string>
     <string name="name_copy">कॉपी</string>
@@ -1519,4 +1513,5 @@
     <string name="name_restore">वापस लाएँ</string>
     <string name="show_play">स्लाइड शो</string>
     <string name="busy_extract">निकाला जा रहा है</string>
+    <string name="vault_need_phone">वॉल्ट सेट अप करने के लिए अपने फ़ोन पर स्क्रीन लॉक लगाएँ।</string>
 </resources>

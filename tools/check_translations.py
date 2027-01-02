@@ -23,7 +23,7 @@ for path in sorted(root.glob("res/values-*/strings.xml")):
     print(f"{name}: {len(problems)} problem(s)", *problems, sep="\n  ")
 
 # Names and brands that are meant to stay as they are. Add here only on purpose.
-SAME_AS_ENGLISH = {"app_name", "ui_avefiles", "s_158_pip", "lic_markdown", "w_abc", "m_60_play_store", "ed_nightcore",
+SAME_AS_ENGLISH = {"app_name", "ui_avefiles", "s_158_pip", "w_abc", "m_60_play_store", "ed_nightcore",
                    "z_unit_seconds", "z_unit_hz", "z_unit_khz", "z_unit_db", "z_unit_kbps", "z_unit_bytes"}
 # Words one language writes the same way as English.
 SAME_IN = {"tr": set("alarm_tone ed_karaoke ed_mono ed_video w_letter w_polaroid w_neon w_oval w_mono w_noir z_p0 z_p8 z_p9 lic_g_video".split()),

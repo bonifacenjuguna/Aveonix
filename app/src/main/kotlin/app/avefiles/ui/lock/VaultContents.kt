@@ -1,5 +1,6 @@
 package app.avefiles.ui.lock
 
+import androidx.compose.foundation.layout.width
 import androidx.activity.compose.LocalActivity
 import android.view.WindowManager
 import androidx.compose.foundation.layout.Row
@@ -119,7 +120,7 @@ internal fun VaultContents(model: AveFilesViewModel, lock: () -> Unit) {
                             Text(stringResource(R.string.s_22_cancel), style = MaterialTheme.typography.titleMedium, maxLines = 1)
                         }
                         RedButton(stringResource(R.string.w_delete), Modifier.weight(1f)) {
-                            vault.delete(deleting)
+                            vault.delete(deleting) { model.burstCentre = false; model.burst++ }
                             deleting = emptyList()
                             viewing = null
                         }
@@ -361,26 +362,40 @@ private fun ShelfPage(
             )
         }
     }
-    details?.let { item -> Details(item) { details = null } }
+    details?.let { item -> Details(item, { view(item) }, { model.vault.moveOut(listOf(item)) }) { details = null } }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-internal fun Details(item: VaultItem, close: () -> Unit) {
+internal fun Details(item: VaultItem, open: (() -> Unit)? = null, moveOut: (() -> Unit)? = null, close: () -> Unit) {
     val context = LocalContext.current
-    val format = DateFormat.getMediumDateFormat(context)
-    AlertDialog(
-        onDismissRequest = close,
-        title = { Text(item.name) },
-        text = {
-            Text(
-                Words.of(R.string.m_140_size_n, Formatter.formatFileSize(context, item.size)) +
-                    Words.of(R.string.m_141_added_n, format.format(Date(item.added))) +
-                    Words.of(R.string.m_142_modified_n, format.format(Date(item.modified))) +
-                    Words.of(R.string.m_143_came_from, item.from),
-            )
-        },
-        confirmButton = { IconAct(close, label = stringResource(R.string.s_53_close)) },
-    )
+    val colors = MaterialTheme.colorScheme
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = close) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 20.dp), Arrangement.spacedBy(8.dp)) {
+            Text(item.name, style = MaterialTheme.typography.titleMedium, maxLines = 2)
+            listOf(
+                R.string.info_size to Formatter.formatFileSize(context, item.size),
+                R.string.info_type to item.name.substringAfterLast('.', "").uppercase(),
+                R.string.info_changed to app.avefiles.ui.actions.dateAndTime(context, item.modified),
+                R.string.info_location to item.from,
+            ).forEach { (label, value) ->
+                Row {
+                    Text(stringResource(label), Modifier.width(88.dp), color = colors.onSurfaceVariant)
+                    Text(value, Modifier.weight(1f))
+                }
+            }
+            Text(Words.of(R.string.m_141_added_n, app.avefiles.ui.actions.dateAndTime(context, item.added)).trim(), color = colors.onSurfaceVariant)
+            listOfNotNull(
+                open?.let { Triple(R.string.s_82_open, Glyphs.Eye, it) },
+                moveOut?.let { Triple(R.string.s_83_move_out, Glyphs.Unlock, it) },
+            ).forEach { (label, icon, act) ->
+                androidx.compose.material3.FilledTonalButton({ close(); act() }, Modifier.fillMaxWidth()) {
+                    Icon(icon, null, Modifier.size(22.dp))
+                    Text(stringResource(label), Modifier.padding(start = 8.dp))
+                }
+            }
+        }
+    }
 }
 
 @Composable

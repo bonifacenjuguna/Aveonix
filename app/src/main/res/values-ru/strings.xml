@@ -542,8 +542,6 @@
     <string name="s_4_open_with">Открыть с помощью</string>
     <string name="s_5_scroll_pages">Прокрутка страниц</string>
     <string name="s_6_swipe_pages">Листать страницы</string>
-    <string name="s_7_show_preview">Показать предпросмотр</string>
-    <string name="s_8_show_source">Показать исходный текст</string>
     <string name="s_9_details">Подробности</string>
     <string name="s_10_move_to_vault">Переместить в сейф</string>
     <string name="s_11_delete">Удалить</string>
@@ -1076,15 +1074,11 @@
     <string name="language_french">Французский (Français)</string>
     <string name="language_thai">Тайский (ไทย)</string>
     <string name="lic_g_foundations">Основа приложения</string>
-    <string name="lic_g_fonts">Шрифты и текстовые данные</string>
     <string name="lic_g_icons">Значки</string>
-    <string name="lic_g_documents">Документы</string>
     <string name="lic_g_sound">Звук</string>
     <string name="lic_compose">Экраны и основа приложения</string>
     <string name="lic_kotlin">Язык и фоновая работа</string>
     <string name="lic_jspecify">Аннотации кода, используемые библиотеками</string>
-    <string name="lic_markdown">Markdown</string>
-    <string name="lic_autolink">Ссылки в Markdown</string>
     <string name="lic_feather">Значки, из которых вырос Lucide</string>
     <string name="lic_lame">Кодирование MP3 отдельной библиотекой. Исходный код: lame.sourceforge.io</string>
     <string name="name_copy">копия</string>
@@ -1557,4 +1551,5 @@
     <string name="name_restore">Восстановить</string>
     <string name="show_play">Слайд-шоу</string>
     <string name="busy_extract">Извлечение</string>
+    <string name="vault_need_phone">Чтобы настроить хранилище, включите блокировку экрана на телефоне.</string>
 </resources>

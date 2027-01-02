@@ -517,8 +517,6 @@
     <string name="s_4_open_with">Open with</string>
     <string name="s_5_scroll_pages">Scroll pages</string>
     <string name="s_6_swipe_pages">Swipe pages</string>
-    <string name="s_7_show_preview">Show preview</string>
-    <string name="s_8_show_source">Show source</string>
     <string name="s_9_details">Details</string>
     <string name="s_10_move_to_vault">Move to vault</string>
     <string name="s_11_delete">Delete</string>
@@ -1031,15 +1029,11 @@
     <string name="language_french">French (Français)</string>
     <string name="language_thai">Thai (ไทย)</string>
     <string name="lic_g_foundations">App foundations</string>
-    <string name="lic_g_fonts">Fonts and text data</string>
     <string name="lic_g_icons">Icons</string>
-    <string name="lic_g_documents">Documents</string>
     <string name="lic_g_sound">Sound</string>
     <string name="lic_compose">Screens and app foundations</string>
     <string name="lic_kotlin">The language and background work</string>
     <string name="lic_jspecify">Code annotations used by the libraries</string>
-    <string name="lic_markdown">Markdown</string>
-    <string name="lic_autolink">Links in Markdown</string>
     <string name="lic_feather">Icons that Lucide grew from</string>
     <string name="lic_lame">MP3 encoding, as a separate library. Source: lame.sourceforge.io</string>
     <string name="name_copy">copy</string>
@@ -1512,4 +1506,5 @@
     <string name="name_restore">Restore</string>
     <string name="show_play">Slideshow</string>
     <string name="busy_extract">Extracting</string>
+    <string name="vault_need_phone">Set a screen lock on your phone to set up the vault.</string>
 </resources>

@@ -64,7 +64,7 @@ fun DetailsSheet(model: AveFilesViewModel) {
                 }
                 val size = if (!file.isDirectory) Formatter.formatFileSize(context, file.length()) else
                     Words.count(R.plurals.item_count, file.list()?.size ?: 0) + (inside?.let { " \u00b7 " + Formatter.formatFileSize(context, it) } ?: "")
-                val date = DateFormat.getMediumDateFormat(context).format(Date(file.lastModified()))
+                val date = dateAndTime(context, file.lastModified())
                 listOf(
                     R.string.info_size to size,
                     R.string.info_type to if (file.isDirectory) Words.of(R.string.w_folder) else file.extension.uppercase(),
@@ -99,7 +99,7 @@ fun DetailsSheet(model: AveFilesViewModel) {
 }
 
 @Composable
-private fun CopyPath(path: String) {
+internal fun CopyPath(path: String) {
     val context = LocalContext.current
     var copied by remember(path) { mutableStateOf(false) }
     LaunchedEffect(copied) {
@@ -116,3 +116,6 @@ private fun CopyPath(path: String) {
         Icon(if (copied) Glyphs.Check else Glyphs.Copy, stringResource(if (copied) R.string.path_copied else R.string.copy_path), Modifier.size(20.dp))
     }
 }
+
+internal fun dateAndTime(context: android.content.Context, at: Long): String =
+    DateFormat.getMediumDateFormat(context).format(Date(at)) + " \u00b7 " + DateFormat.getTimeFormat(context).format(Date(at))

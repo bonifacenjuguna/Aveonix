@@ -2,6 +2,18 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow the roadmap.
 
+## [1.78.29-alpha] - 2027-01-02
+
+- Markdown files open as plain text, like other text files.
+- Lyrics use the phone's normal bold font.
+- Removed the credits and licences of what no longer ships.
+- The screen stays on while a video plays.
+- File, folder and vault details show the time beside the date.
+- Vault details use the same sheet as the rest of the app.
+- Deleting from the vault plays the deletion animation.
+- Setting up the vault needs fingerprint, face or phone password.
+- Not yet built or tested.
+
 ## [Unreleased]
 
 ## [1.78.28-alpha] - 2027-01-02

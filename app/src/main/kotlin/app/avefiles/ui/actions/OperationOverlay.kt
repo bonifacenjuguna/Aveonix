@@ -82,7 +82,6 @@ fun OperationOverlay(model: AveFilesViewModel, raised: Boolean) {
             onPauseOrDispose { }
         }
         model.busy?.takeIf { it.kind != OpKind.DELETE || model.deletePanel }?.let { BusyView(it, model.paused, model::togglePause, model::cancelOperation) }
-        Swallow(model.burst, model.burstCentre)
         FileCard(model)
         TagSheets(model)
         SetAsDialog(model)
@@ -90,6 +89,7 @@ fun OperationOverlay(model: AveFilesViewModel, raised: Boolean) {
         TrashScreen(model)
         ClashDialog(model)
         VaultScreen(model)
+        Swallow(model.burst, model.burstCentre)
         // Last, so a message is never hidden under a full page.
         pending?.let { shown ->
             // A new key for each message, so the same words twice still start afresh.
