@@ -2,6 +2,11 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Versions follow the roadmap.
 
+## [1.78.30-alpha] - 2027-01-02
+
+- Fixed the build error in 1.78.29.
+- Not yet built or tested.
+
 ## [1.78.29-alpha] - 2027-01-02
 
 - Markdown files open as plain text, like other text files.

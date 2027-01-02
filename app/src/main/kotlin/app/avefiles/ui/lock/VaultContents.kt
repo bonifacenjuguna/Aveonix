@@ -120,7 +120,7 @@ internal fun VaultContents(model: AveFilesViewModel, lock: () -> Unit) {
                             Text(stringResource(R.string.s_22_cancel), style = MaterialTheme.typography.titleMedium, maxLines = 1)
                         }
                         RedButton(stringResource(R.string.w_delete), Modifier.weight(1f)) {
-                            vault.delete(deleting) { model.burstCentre = false; model.burst++ }
+                            vault.delete(deleting) { model.swallow() }
                             deleting = emptyList()
                             viewing = null
                         }

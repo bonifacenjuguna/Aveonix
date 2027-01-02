@@ -807,6 +807,13 @@ class AveFilesViewModel(
 
     var burst by mutableStateOf(0)
         private set
+
+    /** Plays the deletion animation for something removed outside this model, such as from the vault. */
+    fun swallow() {
+        burstCentre = false
+        burst++
+    }
+
     var trash by mutableStateOf<List<Trashed>?>(null)
         private set
 

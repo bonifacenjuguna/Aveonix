@@ -2,7 +2,7 @@
 
 The owner says "read COMPASS.md". Read this, then only the docs your task points to, then start.
 
-Current version: 1.78.29-alpha
+Current version: 1.78.30-alpha
 
 ## You are here
 
@@ -19,6 +19,7 @@ Current version: 1.78.29-alpha
 - 1.78.28-alpha: video editor and network state permission removed. Not built or tested.
 
 - 1.78.29-alpha: Markdown viewer, lyrics font removed; vault info sheet, setup needs phone unlock; video stays awake. Not built or tested.
+- 1.78.30-alpha: fixed the .29 compile error (vault delete animation). Not yet built.
 
 ## Always read first
 
